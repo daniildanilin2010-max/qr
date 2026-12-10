@@ -53,7 +53,7 @@
         <div>
           <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
             Анонимные чаты QR-Link
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.2</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.3</span>
           </h1>
           <p class="text-xs text-slate-400 hidden sm:block">Прямой обмен текстом и файлами без регистрации и хранения на сервере</p>
         </div>
@@ -329,7 +329,7 @@ wss.on('connection', (ws) =&gt; {
     const BROKER_BACKUP = 'wss://broker.emqx.io:8084/mqtt';
     let currentBrokerUrl = BROKER_PRIMARY;
 
-    const TOPIC_ROOT = 'qrlink-p2p-v32/';
+    const TOPIC_ROOT = 'qrlink-p2p-v33/';
     const WEBRTC_CHUNK_SIZE = 16384; // 16 KB
     const RELAY_CHUNK_SIZE = 8192;   // 8 KB (~11 KB Base64 — безопасно для любого брокера)
     const TEXT_CHUNK_CHARS = 1200;   // 1200 символов (~2.4 KB UTF-8 — проходит гарантированно)
@@ -378,8 +378,9 @@ wss.on('connection', (ws) =&gt; {
     let offerProcessed = false;
     let remoteIceQueue = [];
 
-    // Надёжная доставка с ACK и дедупликацией
+    // Надёжная доставка с ACK, буферизацией и ручным повтором
     const pendingAcks = new Map();
+    const outgoingMessages = new Map();
     const processedPacketIds = new Set();
     let incomingTexts = {};
     let incomingFile = {
@@ -525,6 +526,7 @@ wss.on('connection', (ws) =&gt; {
       remoteIceQueue = [];
       incomingTexts = {};
       pendingAcks.clear();
+      outgoingMessages.clear();
       processedPacketIds.clear();
 
       if (dataChannel) {
@@ -565,6 +567,12 @@ wss.on('connection', (ws) =&gt; {
       heartbeatTimer = setInterval(sendPingNow, 4000);
     }
 
+    function flushPendingMessages() {
+      pendingAcks.forEach((entry) => {
+        if (entry.retryNow) entry.retryNow();
+      });
+    }
+
     function initSignaling() {
       cleanupWebRTC();
       connState = 'INIT';
@@ -588,7 +596,10 @@ wss.on('connection', (ws) =&gt; {
 
       mqttClient.on('connect', () => {
         if (connState === 'CONNECTED' && activeRoom) {
-          mqttClient.subscribe(`${TOPIC_ROOT}${activeRoom}/#`, { qos: 1 });
+          mqttClient.subscribe(`${TOPIC_ROOT}${activeRoom}/#`, { qos: 1 }, () => {
+            flushPendingMessages();
+            sendPingNow();
+          });
           return;
         }
 
@@ -713,7 +724,7 @@ wss.on('connection', (ws) =&gt; {
     }
 
     function sendSignal(data) {
-      if (mqttClient && mqttClient.connected && activeRoom) {
+      if (mqttClient && activeRoom) {
         mqttClient.publish(
           `${TOPIC_ROOT}${activeRoom}/signal`,
           JSON.stringify({ ...data, sender: clientId }),
@@ -722,8 +733,9 @@ wss.on('connection', (ws) =&gt; {
       }
     }
 
+    // Без блокировки mqttClient.connected — mqtt.js буферизирует QoS 1 при реконнекте
     function sendRelayData(payload) {
-      if (mqttClient && mqttClient.connected && activeRoom) {
+      if (mqttClient && activeRoom) {
         mqttClient.publish(
           `${TOPIC_ROOT}${activeRoom}/data`,
           JSON.stringify({ ...payload, sender: clientId }),
@@ -861,7 +873,6 @@ wss.on('connection', (ws) =&gt; {
         if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
         if (handshakeInterval) { clearInterval(handshakeInterval); handshakeInterval = null; }
         transportMode = 'webrtc';
-        // Подтверждаем обоюдную работоспособность DataChannel перед отключением дублирования в Relay
         try { channel.send(JSON.stringify({ type: 'webrtc-hello' })); } catch (e) {}
         setStatus('connected', 'Подключено (P2P)');
         startHeartbeat();
@@ -953,15 +964,16 @@ wss.on('connection', (ws) =&gt; {
       if (payload.type === 'pong') {
         const rtt = Math.max(1, Date.now() - payload.ts);
         document.getElementById('telemetryPing').textContent = `${rtt} мс`;
+        // Канал подтверждён живым — мгновенно досылаем всё, что ждёт ACK
+        flushPendingMessages();
         return;
       }
 
-      // Дедупликация и подтверждение для всех текстовых пакетов
       const packetId = payload.chunkId || payload.msgId;
       if (packetId) {
         sendAck(packetId, sourceTransport);
         if (processedPacketIds.has(packetId)) {
-          return; // Дубликат при ретрансляции — игнорируем
+          return;
         }
         processedPacketIds.add(packetId);
         if (processedPacketIds.size > 500) {
@@ -1016,7 +1028,6 @@ wss.on('connection', (ws) =&gt; {
       if (webrtcOpen && webrtcConfirmedByPeer) {
         dataChannel.send(json);
       } else if (webrtcOpen && !webrtcConfirmedByPeer) {
-        // На стыке переключения отправляем в оба канала — приёмник отфильтрует дубль по ID
         try { dataChannel.send(json); } catch (e) {}
         sendRelayData(packet);
       } else {
@@ -1028,6 +1039,7 @@ wss.on('connection', (ws) =&gt; {
       return new Promise((resolve) => {
         const ackId = packet.chunkId || packet.msgId;
         let attempts = 0;
+        const maxAttempts = 25;
 
         const tryTransmit = () => {
           if (connState !== 'CONNECTED') return;
@@ -1036,6 +1048,7 @@ wss.on('connection', (ws) =&gt; {
         };
 
         pendingAcks.set(ackId, {
+          retryNow: tryTransmit,
           resolve: () => {
             clearInterval(timer);
             pendingAcks.delete(ackId);
@@ -1049,14 +1062,14 @@ wss.on('connection', (ws) =&gt; {
             clearInterval(timer);
             return;
           }
-          if (attempts >= 12) {
+          if (attempts >= maxAttempts) {
             clearInterval(timer);
             pendingAcks.delete(ackId);
             resolve(false);
             return;
           }
           tryTransmit();
-        }, 900);
+        }, 1200);
       });
     }
 
@@ -1064,34 +1077,27 @@ wss.on('connection', (ws) =&gt; {
       const statusEl = document.getElementById(`status_${msgId}`);
       if (!statusEl) return;
       if (success) {
-        statusEl.textContent = '✓✓ Доставлено';
+        outgoingMessages.delete(msgId);
+        statusEl.innerHTML = '✓✓ Доставлено';
         statusEl.className = 'text-cyan-200 font-medium';
       } else {
-        statusEl.textContent = '! Ошибка доставки';
-        statusEl.className = 'text-rose-200 font-medium';
+        statusEl.innerHTML = `<button type="button" onclick="retryMessage('${msgId}')" class="text-amber-300 hover:text-white underline font-semibold">↻ Повторить</button>`;
+        statusEl.className = '';
       }
     }
 
-    async function handleSendMessage(e) {
-      e.preventDefault();
-      const input = document.getElementById('messageInput');
-      const text = input.value.trim();
+    async function retryMessage(msgId) {
+      const text = outgoingMessages.get(msgId);
       if (!text) return;
-
-      const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      appendTextMessage(text, 'self', msgId);
-      addTransferredBytes(new Blob([text]).size);
-      input.value = '';
-
-      if (isDemoMode) {
-        setTimeout(() => {
-          markMessageDelivered(msgId, true);
-          appendTextMessage(`Принято на Устройстве Б (${text.length} симв.)`, 'peer');
-          addTransferredBytes(new Blob([text]).size);
-        }, 350);
-        return;
+      const statusEl = document.getElementById(`status_${msgId}`);
+      if (statusEl) {
+        statusEl.textContent = '✓ Повтор...';
+        statusEl.className = 'text-indigo-200/80';
       }
+      await transmitTextPayload(text, msgId);
+    }
 
+    async function transmitTextPayload(text, msgId) {
       if (text.length <= TEXT_CHUNK_CHARS) {
         const ok = await reliableSend({ type: 'text', msgId, text });
         markMessageDelivered(msgId, ok);
@@ -1112,6 +1118,30 @@ wss.on('connection', (ws) =&gt; {
         hideProgress();
         markMessageDelivered(msgId, allOk);
       }
+    }
+
+    async function handleSendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      outgoingMessages.set(msgId, text);
+      appendTextMessage(text, 'self', msgId);
+      addTransferredBytes(new Blob([text]).size);
+      input.value = '';
+
+      if (isDemoMode) {
+        setTimeout(() => {
+          markMessageDelivered(msgId, true);
+          appendTextMessage(`Принято на Устройстве Б (${text.length} симв.)`, 'peer');
+          addTransferredBytes(new Blob([text]).size);
+        }, 350);
+        return;
+      }
+
+      await transmitTextPayload(text, msgId);
     }
 
     async function sendFile(file) {
