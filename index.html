@@ -6,7 +6,6 @@
   <title>Анонимные чаты QR-Link — Передача текста и файлов по QR</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- MQTT over WebSocket для надёжного WebRTC Signaling -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -286,17 +285,33 @@ wss.on('connection', (ws) =&gt; {
   <script>
     lucide.createIcons();
 
-    const BROKERS = [
-      'wss://broker.emqx.io:8084/mqtt',
-      'wss://broker.hivemq.com:8884/mqtt'
-    ];
-    const TOPIC_PREFIX = 'qrlink-p2p-2026/';
+    // Единый стабильный WebSocket-брокер с поддержкой QoS 1 для обоих устройств
+    const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+    const TOPIC_PREFIX = 'qrlink-p2p-v2/';
     const CHUNK_SIZE = 16384; // 16 KB
+
+    // STUN + бесплатные публичные TURN-серверы для обхода строгого мобильного NAT (4G/LTE)
     const RTC_CONFIG = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
+        { urls: 'stun:stun1.l.google.com:19302' },
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        }
+      ],
+      iceCandidatePoolSize: 10
     };
 
     const clientId = 'peer_' + Math.random().toString(36).substring(2, 10);
@@ -305,9 +320,16 @@ wss.on('connection', (ws) =&gt; {
     let dataChannel = null;
     let myRoomCode = '';
     let activeTopic = '';
-    let isInitiator = false;
+    let isGuest = false;
     let isDemoMode = false;
-    let brokerIndex = 0;
+
+    // Переменные надёжного рукопожатия
+    let handshakeInterval = null;
+    let currentGuestId = null;
+    let cachedOffer = null;
+    let cachedLocalIce = [];
+    let offerProcessed = false;
+    let remoteIceQueue = [];
 
     // Буфер входящего файла
     let incomingFile = {
@@ -394,26 +416,50 @@ wss.on('connection', (ws) =&gt; {
       });
     }
 
-    // Инициализация WebSocket Signaling
-    function initSignaling() {
-      if (mqttClient) {
-        try { mqttClient.end(true); } catch (e) {}
+    function cleanupWebRTC() {
+      if (handshakeInterval) {
+        clearInterval(handshakeInterval);
+        handshakeInterval = null;
+      }
+      currentGuestId = null;
+      cachedOffer = null;
+      cachedLocalIce = [];
+      offerProcessed = false;
+      remoteIceQueue = [];
+
+      if (dataChannel) {
+        dataChannel.onopen = null;
+        dataChannel.onmessage = null;
+        dataChannel.onclose = null;
+        try { dataChannel.close(); } catch (e) {}
+        dataChannel = null;
       }
       if (rtcPeer) {
+        rtcPeer.onicecandidate = null;
+        rtcPeer.ondatachannel = null;
+        rtcPeer.onconnectionstatechange = null;
         try { rtcPeer.close(); } catch (e) {}
         rtcPeer = null;
+      }
+    }
+
+    function initSignaling() {
+      cleanupWebRTC();
+      isGuest = false;
+
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
       }
 
       myRoomCode = generateRoomCode();
       renderQRCode(myRoomCode);
       setStatus('init', 'Подключение к signaling...');
 
-      const brokerUrl = BROKERS[brokerIndex % BROKERS.length];
-      mqttClient = mqtt.connect(brokerUrl, {
+      mqttClient = mqtt.connect(BROKER_URL, {
         clientId: clientId + '_' + Math.random().toString(16).slice(2, 6),
         clean: true,
-        connectTimeout: 6000,
-        reconnectPeriod: 3000
+        connectTimeout: 8000,
+        reconnectPeriod: 2000
       });
 
       mqttClient.on('connect', () => {
@@ -425,8 +471,9 @@ wss.on('connection', (ws) =&gt; {
           document.getElementById('targetRoomInput').value = target;
           joinRoomAsGuest(target);
         } else {
-          subscribeToRoom(myRoomCode);
-          setStatus('waiting', 'Ожидание подключения');
+          subscribeToRoom(myRoomCode, () => {
+            setStatus('waiting', 'Ожидание подключения');
+          });
         }
       });
 
@@ -439,50 +486,77 @@ wss.on('connection', (ws) =&gt; {
 
         if (msg.sender === clientId) return;
 
-        // Устройство Б вошло в комнату -> Устройство А создаёт WebRTC Offer
-        if (msg.type === 'guest-ready' && !isInitiator) {
-          appendSystemMessage('Второе устройство отсканировало QR-код. Установка P2P-канала...');
-          await startWebRTCHost();
-        } else if (msg.type === 'offer' && isInitiator) {
-          await handleWebRTCOffer(msg.sdp);
-        } else if (msg.type === 'answer' && !isInitiator) {
-          if (rtcPeer) {
-            await rtcPeer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        // ХОСТ (Устройство А) получает запрос от Гостя
+        if (msg.type === 'guest-ready' && !isGuest) {
+          if (currentGuestId === msg.sender && cachedOffer) {
+            // Повторно отправляем уже созданный Offer и кандидаты, если Гость не получил первый пакет
+            sendSignal({ type: 'offer', sdp: cachedOffer, target: msg.sender });
+            cachedLocalIce.forEach(c => sendSignal({ type: 'ice', candidate: c, target: msg.sender }));
+            return;
           }
-        } else if (msg.type === 'ice') {
-          if (rtcPeer && msg.candidate) {
-            try {
-              await rtcPeer.addIceCandidate(new RTCIceCandidate(msg.candidate));
-            } catch (e) {}
+          currentGuestId = msg.sender;
+          setStatus('init', 'Сопряжение с устройством...');
+          appendSystemMessage('Второе устройство обнаружено. Установка прямого P2P-канала...');
+          await startWebRTCHost(msg.sender);
+        }
+
+        // ГОСТЬ (Устройство Б) получает Offer от Хоста
+        else if (msg.type === 'offer' && isGuest) {
+          if (msg.target && msg.target !== clientId) return;
+          if (offerProcessed) return;
+          offerProcessed = true;
+          if (handshakeInterval) {
+            clearInterval(handshakeInterval);
+            handshakeInterval = null;
+          }
+          setStatus('init', 'Обмен ключами WebRTC...');
+          await handleWebRTCOffer(msg.sdp);
+        }
+
+        // ХОСТ получает Answer от Гостя
+        else if (msg.type === 'answer' && !isGuest) {
+          if (rtcPeer && !rtcPeer.currentRemoteDescription) {
+            await rtcPeer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            await flushRemoteIceQueue();
+          }
+        }
+
+        // Обе стороны получают ICE-кандидаты (с буферизацией до установки RemoteDescription)
+        else if (msg.type === 'ice') {
+          if (msg.target && msg.target !== clientId) return;
+          if (msg.candidate) {
+            if (rtcPeer && rtcPeer.remoteDescription) {
+              try {
+                await rtcPeer.addIceCandidate(new RTCIceCandidate(msg.candidate));
+              } catch (e) {}
+            } else {
+              remoteIceQueue.push(msg.candidate);
+            }
           }
         }
       });
 
       mqttClient.on('error', () => {
-        brokerIndex++;
-        if (brokerIndex < BROKERS.length * 2) {
-          setStatus('init', 'Смена резервного узла...');
-        } else {
-          setStatus('error', 'Ошибка сети / Signaling');
-        }
+        setStatus('error', 'Ошибка сети / Signaling');
       });
     }
 
-    function subscribeToRoom(roomCode) {
+    function subscribeToRoom(roomCode, onSubscribed) {
       if (activeTopic && mqttClient) {
         mqttClient.unsubscribe(activeTopic);
       }
       activeTopic = TOPIC_PREFIX + roomCode;
-      mqttClient.subscribe(activeTopic);
+      mqttClient.subscribe(activeTopic, { qos: 1 }, (err) => {
+        if (!err && onSubscribed) onSubscribed();
+      });
     }
 
     function sendSignal(data) {
       if (mqttClient && mqttClient.connected && activeTopic) {
-        mqttClient.publish(activeTopic, JSON.stringify({ ...data, sender: clientId }));
+        mqttClient.publish(activeTopic, JSON.stringify({ ...data, sender: clientId }), { qos: 1 });
       }
     }
 
-    // Ручное подключение по коду (Устройство Б)
     function connectToRoom() {
       const rawCode = document.getElementById('targetRoomInput').value.trim().toUpperCase();
       if (rawCode.length < 4) {
@@ -496,56 +570,87 @@ wss.on('connection', (ws) =&gt; {
       joinRoomAsGuest(rawCode);
     }
 
+    // Вход Гостя: отправляем guest-ready строго ПОСЛЕ подписки и повторяем до получения ответа
     function joinRoomAsGuest(roomCode) {
-      isInitiator = true;
-      subscribeToRoom(roomCode);
-      setStatus('init', `Подключение к ${roomCode}...`);
-      setTimeout(() => {
+      cleanupWebRTC();
+      isGuest = true;
+      setStatus('init', `Поиск комнаты ${roomCode}...`);
+
+      subscribeToRoom(roomCode, () => {
+        let attempts = 0;
         sendSignal({ type: 'guest-ready' });
-      }, 300);
+
+        handshakeInterval = setInterval(() => {
+          attempts++;
+          if (offerProcessed || attempts > 12) {
+            clearInterval(handshakeInterval);
+            handshakeInterval = null;
+            if (!offerProcessed) {
+              setStatus('waiting', 'Комната не отвечает');
+              appendSystemMessage('Не удалось дождаться ответа от первого устройства. Проверьте код или обновите страницу.');
+            }
+            return;
+          }
+          sendSignal({ type: 'guest-ready' });
+        }, 1500);
+      });
     }
 
-    // Создание WebRTC соединения (Устройство А — хост)
-    async function startWebRTCHost() {
-      createPeerConnection();
+    async function startWebRTCHost(guestId) {
+      cleanupWebRTC();
+      currentGuestId = guestId;
+      createPeerConnection(guestId);
+
       dataChannel = rtcPeer.createDataChannel('qrlink-channel', { ordered: true });
       setupDataChannel(dataChannel);
 
       const offer = await rtcPeer.createOffer();
       await rtcPeer.setLocalDescription(offer);
-      sendSignal({ type: 'offer', sdp: rtcPeer.localDescription });
+      cachedOffer = rtcPeer.localDescription;
+      sendSignal({ type: 'offer', sdp: cachedOffer, target: guestId });
     }
 
-    // Приём WebRTC Offer (Устройство Б — гость)
     async function handleWebRTCOffer(sdp) {
-      createPeerConnection();
+      createPeerConnection(null);
       rtcPeer.ondatachannel = (event) => {
         dataChannel = event.channel;
         setupDataChannel(dataChannel);
       };
 
       await rtcPeer.setRemoteDescription(new RTCSessionDescription(sdp));
+      await flushRemoteIceQueue();
+
       const answer = await rtcPeer.createAnswer();
       await rtcPeer.setLocalDescription(answer);
       sendSignal({ type: 'answer', sdp: rtcPeer.localDescription });
     }
 
-    function createPeerConnection() {
-      if (rtcPeer) {
-        try { rtcPeer.close(); } catch (e) {}
+    async function flushRemoteIceQueue() {
+      while (remoteIceQueue.length > 0 && rtcPeer && rtcPeer.remoteDescription) {
+        const candidate = remoteIceQueue.shift();
+        try {
+          await rtcPeer.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (e) {}
       }
+    }
+
+    function createPeerConnection(targetPeerId) {
       rtcPeer = new RTCPeerConnection(RTC_CONFIG);
 
       rtcPeer.onicecandidate = (event) => {
         if (event.candidate) {
-          sendSignal({ type: 'ice', candidate: event.candidate });
+          cachedLocalIce.push(event.candidate);
+          sendSignal({ type: 'ice', candidate: event.candidate, target: targetPeerId });
         }
       };
 
       rtcPeer.onconnectionstatechange = () => {
-        if (rtcPeer.connectionState === 'disconnected' || rtcPeer.connectionState === 'failed') {
-          setStatus('waiting', 'Соединение разорвано');
-          appendSystemMessage('P2P-соединение со вторым устройством прервано.');
+        if (!rtcPeer) return;
+        if (rtcPeer.connectionState === 'failed') {
+          setStatus('waiting', 'Сбой P2P-маршрута');
+          appendSystemMessage('Не удалось пробить NAT сети. Нажмите «Завершить и очистить» и попробуйте снова.');
+        } else if (rtcPeer.connectionState === 'disconnected') {
+          setStatus('waiting', 'Связь прервана');
         }
       };
     }
@@ -554,6 +659,10 @@ wss.on('connection', (ws) =&gt; {
       channel.binaryType = 'arraybuffer';
 
       channel.onopen = () => {
+        if (handshakeInterval) {
+          clearInterval(handshakeInterval);
+          handshakeInterval = null;
+        }
         setStatus('connected', 'Подключено (P2P)');
         appendSystemMessage('Прямой зашифрованный канал связи установлен!');
       };
@@ -568,7 +677,6 @@ wss.on('connection', (ws) =&gt; {
       };
     }
 
-    // Обработка входящих данных (JSON-заголовки + бинарные чанки)
     function handleIncomingData(data) {
       if (typeof data === 'string') {
         let payload;
@@ -600,7 +708,6 @@ wss.on('connection', (ws) =&gt; {
       }
     }
 
-    // Отправка текста
     function handleSendMessage(e) {
       e.preventDefault();
       const input = document.getElementById('messageInput');
@@ -622,7 +729,6 @@ wss.on('connection', (ws) =&gt; {
       }
     }
 
-    // Отправка файла чанками по 16 КБ
     async function sendFile(file) {
       if (!file) return;
       if (!isDemoMode && (!dataChannel || dataChannel.readyState !== 'open')) {
@@ -655,7 +761,6 @@ wss.on('connection', (ws) =&gt; {
 
       for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
         const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
-        // Контроль переполнения буфера WebRTC
         while (dataChannel.bufferedAmount > 65536) {
           await new Promise(r => setTimeout(r, 15));
         }
@@ -674,7 +779,6 @@ wss.on('connection', (ws) =&gt; {
       e.target.value = '';
     }
 
-    // UI сообщений
     function appendSystemMessage(text) {
       const feed = document.getElementById('chatMessages');
       const div = document.createElement('div');
@@ -773,9 +877,7 @@ wss.on('connection', (ws) =&gt; {
 
     function resetSession() {
       isDemoMode = false;
-      isInitiator = false;
-      if (dataChannel) { try { dataChannel.close(); } catch (e) {} dataChannel = null; }
-      if (rtcPeer) { try { rtcPeer.close(); } catch (e) {} rtcPeer = null; }
+      cleanupWebRTC();
       document.getElementById('chatMessages').innerHTML = '';
       document.getElementById('targetRoomInput').value = '';
       window.history.replaceState({}, document.title, window.location.pathname);
@@ -808,7 +910,6 @@ wss.on('connection', (ws) =&gt; {
       setTimeout(() => toast.classList.add('opacity-0'), 1800);
     }
 
-    // Drag & Drop файлов
     const dropZone = document.getElementById('dropZone');
     const dragOverlay = document.getElementById('dragOverlay');
     let dragCounter = 0;
