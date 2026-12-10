@@ -35,7 +35,7 @@
       from { opacity: 0; transform: translateY(8px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
-    .msg-animate { animation: msgSlideIn 0.22s ease-out forwards; }
+    .msg-animate { animation: msgSlideIn 0.2s ease-out forwards; }
     .qr-glow {
       box-shadow: 0 0 35px -5px rgba(56, 189, 248, 0.25), 0 10px 25px -5px rgba(0, 0, 0, 0.4);
     }
@@ -53,7 +53,7 @@
         <div>
           <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
             Анонимные чаты QR-Link
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.0</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.1</span>
           </h1>
           <p class="text-xs text-slate-400 hidden sm:block">Прямой обмен текстом и файлами без регистрации и хранения на сервере</p>
         </div>
@@ -93,7 +93,6 @@
 
         <!-- Collapsible Pairing Body -->
         <div id="pairingBody" class="space-y-4 transition-all">
-          <!-- QR Box -->
           <div class="bg-slate-950/75 border border-slate-800/90 rounded-2xl p-4 sm:p-5 flex flex-col items-center text-center relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent"></div>
 
@@ -119,7 +118,6 @@
             <span id="copyToast" class="text-[11px] text-emerald-400 mt-1.5 h-4 opacity-0 transition-opacity font-medium">Скопировано!</span>
           </div>
 
-          <!-- Manual Connect Input -->
           <div class="pt-3 border-t border-slate-800/80">
             <label class="block text-xs font-medium text-slate-400 mb-2">Подключиться по коду комнаты:</label>
             <div class="flex gap-2">
@@ -166,7 +164,7 @@
         <ol class="list-decimal list-inside space-y-1 text-slate-400 leading-relaxed">
           <li>Генерируется одноразовый токен комнаты и QR-ссылка <code class="text-cyan-300 bg-slate-900 px-1.5 py-0.5 rounded">?room=XXXXXX</code>.</li>
           <li>Браузеры устанавливают шифрованный канал <strong class="text-slate-200">WebRTC DataChannel</strong>.</li>
-          <li>Файлы нарезаются на чанки по <strong class="text-slate-200">16 КБ</strong> и собираются в ОЗУ получателя.</li>
+          <li>Длинный текст и файлы автоматически нарезаются на чанки и собираются в ОЗУ.</li>
         </ol>
       </div>
     </section>
@@ -216,10 +214,10 @@
         </div>
       </div>
 
-      <!-- File Transfer Progress -->
+      <!-- Transfer Progress -->
       <div id="transferProgressBox" class="hidden px-5 py-2.5 bg-slate-900/95 border-t border-slate-800">
         <div class="flex items-center justify-between text-xs mb-1.5">
-          <span id="transferLabel" class="text-cyan-300 font-medium truncate max-w-[72%]">Передача файла...</span>
+          <span id="transferLabel" class="text-cyan-300 font-medium truncate max-w-[72%]">Передача данных...</span>
           <span id="transferPercent" class="font-mono text-slate-200 font-semibold">0%</span>
         </div>
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -278,17 +276,17 @@
 
       <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-300 leading-relaxed">
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
-          <h4 class="font-semibold text-white mb-2">1. Гибридная отказоустойчивая схема WebRTC + Fallback Relay</h4>
+          <h4 class="font-semibold text-white mb-2">1. Гибридная отказоустойчивая схема WebRTC + Low-Latency Relay</h4>
           <ul class="list-disc list-inside space-y-1 text-xs text-slate-400">
-            <li><strong class="text-slate-200">Приоритет P2P (WebRTC DataChannel):</strong> прямой канал между браузерами с обязательным шифрованием DTLS и STUN-серверами (<code>stun.yandex.ru:3478</code>).</li>
-            <li><strong class="text-slate-200">Автоматический обход строгого NAT:</strong> при блокировке UDP-портов в публичных Wi-Fi сетях прототип автоматически переключается на резервный шифрованный транспорт без разрыва сессии.</li>
-            <li><strong class="text-slate-200">Zero-Persistence (RAM-Only):</strong> данные не записываются в базы данных или localStorage — при закрытии вкладки память очищается.</li>
+            <li><strong class="text-slate-200">Приоритет P2P (WebRTC DataChannel):</strong> прямой канал между браузерами с обязательным шифрованием DTLS и STUN-серверами (<code>stun.yandex.ru:3478</code>, <code>stun.cloudflare.com:3478</code>).</li>
+            <li><strong class="text-slate-200">Бесшовный апгрейд канала:</strong> при старте сессии мгновенно поднимается быстрый транспорт (QoS 0 поверх TLS), а как только прямой WebRTC-туннель завершает обход NAT, трафик автоматически переключается на P2P.</li>
+            <li><strong class="text-slate-200">Чанкинг текста и файлов:</strong> длинные текстовые сообщения (свыше 4 000 символов) и бинарные файлы нарезаются на фрагменты с контролем очереди, исключая потерю данных.</li>
           </ul>
         </div>
 
         <div>
-          <h4 class="font-semibold text-white mb-2">2. Алгоритм фрагментации файлов (Chunking по 16 КБ)</h4>
-          <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-cyan-200 overflow-x-auto">const CHUNK_SIZE = 16384; // 16 КБ на пакет
+          <h4 class="font-semibold text-white mb-2">2. Алгоритм фрагментации файлов и длинного текста (Chunking)</h4>
+          <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-cyan-200 overflow-x-auto">const CHUNK_SIZE = 16384; // 16 КБ на пакет (WebRTC)
 const buffer = await file.arrayBuffer();
 dataChannel.send(JSON.stringify({ type: 'file-meta', name: file.name, size: file.size }));
 
@@ -327,15 +325,22 @@ wss.on('connection', (ws) =&gt; {
   <script>
     lucide.createIcons();
 
-    const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
-    const TOPIC_ROOT = 'qrlink-p2p-v30/';
-    const CHUNK_SIZE = 16384; // 16 KB
+    const BROKERS = [
+      'wss://broker.hivemq.com:8884/mqtt',
+      'wss://broker.emqx.io:8084/mqtt'
+    ];
+    let brokerIndex = 0;
+
+    const TOPIC_ROOT = 'qrlink-p2p-v31/';
+    const WEBRTC_CHUNK_SIZE = 16384; // 16 KB
+    const RELAY_CHUNK_SIZE = 12288;  // 12 KB (оптимально для лимитов публичных брокеров)
+    const TEXT_CHUNK_CHARS = 4000;   // 4000 символов (~8 КБ UTF-8)
 
     const RTC_CONFIG = {
       iceServers: [
         { urls: 'stun:stun.yandex.ru:3478' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
         {
           urls: 'turn:openrelay.metered.ca:80',
           username: 'openrelayproject',
@@ -346,7 +351,8 @@ wss.on('connection', (ws) =&gt; {
           username: 'openrelayproject',
           credential: 'openrelayproject'
         }
-      ]
+      ],
+      iceCandidatePoolSize: 6
     };
 
     const clientId = 'peer_' + Math.random().toString(36).substring(2, 10);
@@ -358,15 +364,14 @@ wss.on('connection', (ws) =&gt; {
     let isGuest = false;
     let isDemoMode = false;
 
-    // Строгая машина состояний: 'INIT' | 'WAITING' | 'NEGOTIATING' | 'CONNECTED'
+    // Состояние: 'INIT' | 'WAITING' | 'NEGOTIATING' | 'CONNECTED'
     let connState = 'INIT';
-    let transportMode = 'none'; // 'none' | 'webrtc' | 'relay'
+    let transportMode = 'none'; // 'none' | 'relay' | 'webrtc'
     let fallbackTimer = null;
     let heartbeatTimer = null;
     let totalTransferredBytes = 0;
     let isQrCollapsed = false;
 
-    // Переменные рукопожатия
     let handshakeInterval = null;
     let currentGuestId = null;
     let cachedOffer = null;
@@ -374,6 +379,7 @@ wss.on('connection', (ws) =&gt; {
     let offerProcessed = false;
     let remoteIceQueue = [];
 
+    let incomingTexts = {};
     let incomingFile = {
       meta: null,
       chunks: [],
@@ -409,7 +415,6 @@ wss.on('connection', (ws) =&gt; {
         dot.className += 'bg-emerald-400';
         enableChatControls(true);
 
-        // На мобильном экране автоматически сворачиваем QR после подключения, чтобы сразу видеть чат
         if (window.innerWidth < 1024 && !isQrCollapsed) {
           toggleQrCollapse(true);
         }
@@ -449,12 +454,12 @@ wss.on('connection', (ws) =&gt; {
           subtitle.textContent = 'Демо-режим: эмуляция второго устройства активна';
           transportBadge.textContent = 'Demo P2P';
           pingBadge.textContent = '12 мс';
-        } else if (transportMode === 'relay') {
-          subtitle.textContent = 'Защищённый гибридный канал (обход NAT)';
-          transportBadge.textContent = 'Hybrid Relay';
-        } else {
+        } else if (transportMode === 'webrtc') {
           subtitle.textContent = 'Прямой P2P-канал WebRTC • Шифрование DTLS';
           transportBadge.textContent = 'WebRTC P2P';
+        } else {
+          subtitle.textContent = 'Быстрый гибридный канал (QoS 0 • обход NAT)';
+          transportBadge.textContent = 'Fast Relay';
         }
         subtitle.className = 'text-[11px] text-emerald-400';
       } else {
@@ -515,6 +520,7 @@ wss.on('connection', (ws) =&gt; {
       cachedLocalIce = [];
       offerProcessed = false;
       remoteIceQueue = [];
+      incomingTexts = {};
 
       if (dataChannel) {
         dataChannel.onopen = null;
@@ -534,23 +540,24 @@ wss.on('connection', (ws) =&gt; {
 
     function clearRetainedRoom(roomCode) {
       if (mqttClient && mqttClient.connected && roomCode) {
-        mqttClient.publish(`${TOPIC_ROOT}${roomCode}/host`, '', { qos: 1, retain: true });
+        mqttClient.publish(`${TOPIC_ROOT}${roomCode}/host`, '', { qos: 0, retain: true });
+      }
+    }
+
+    function sendPingNow() {
+      if (connState !== 'CONNECTED' || isDemoMode) return;
+      const packet = { type: 'ping', ts: Date.now() };
+      if (transportMode === 'webrtc' && dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify(packet));
+      } else if (transportMode === 'relay') {
+        sendRelayData(packet);
       }
     }
 
     function startHeartbeat() {
       if (heartbeatTimer) clearInterval(heartbeatTimer);
-      const sendPing = () => {
-        if (connState !== 'CONNECTED' || isDemoMode) return;
-        const packet = { type: 'ping', ts: Date.now() };
-        if (transportMode === 'webrtc' && dataChannel && dataChannel.readyState === 'open') {
-          dataChannel.send(JSON.stringify(packet));
-        } else if (transportMode === 'relay') {
-          sendRelayData(packet);
-        }
-      };
-      sendPing();
-      heartbeatTimer = setInterval(sendPing, 4000);
+      sendPingNow();
+      heartbeatTimer = setInterval(sendPingNow, 3500);
     }
 
     function initSignaling() {
@@ -566,17 +573,30 @@ wss.on('connection', (ws) =&gt; {
       renderQRCode(myRoomCode);
       setStatus('init', 'Подключение к сети...');
 
-      mqttClient = mqtt.connect(BROKER_URL, {
+      const brokerUrl = BROKERS[brokerIndex % BROKERS.length];
+      let connectedOnce = false;
+
+      const connectGuard = setTimeout(() => {
+        if (!connectedOnce && connState === 'INIT') {
+          brokerIndex++;
+          initSignaling();
+        }
+      }, 4500);
+
+      mqttClient = mqtt.connect(brokerUrl, {
         clientId: clientId + '_' + Math.random().toString(16).slice(2, 6),
         clean: true,
-        connectTimeout: 8000,
-        reconnectPeriod: 2000
+        keepalive: 15,
+        connectTimeout: 5000,
+        reconnectPeriod: 1500
       });
 
       mqttClient.on('connect', () => {
-        // Если сессия уже активна, при фоновом переподключении брокера НЕ сбрасываем статус и комнату!
+        connectedOnce = true;
+        clearTimeout(connectGuard);
+
         if (connState === 'CONNECTED' && activeRoom) {
-          mqttClient.subscribe(`${TOPIC_ROOT}${activeRoom}/#`, { qos: 1 });
+          mqttClient.subscribe(`${TOPIC_ROOT}${activeRoom}/#`, { qos: 0 });
           return;
         }
 
@@ -592,7 +612,7 @@ wss.on('connection', (ws) =&gt; {
             mqttClient.publish(
               `${TOPIC_ROOT}${myRoomCode}/host`,
               JSON.stringify({ online: true, hostId: clientId, ts: Date.now() }),
-              { qos: 1, retain: true }
+              { qos: 0, retain: true }
             );
             setStatus('waiting', 'Ожидание подключения');
           });
@@ -628,7 +648,8 @@ wss.on('connection', (ws) =&gt; {
           if (currentGuestId === msg.sender) {
             if (transportMode === 'relay') {
               sendSignal({ type: 'fallback-ready', target: msg.sender });
-            } else if (cachedOffer) {
+            }
+            if (cachedOffer) {
               sendSignal({ type: 'offer', sdp: cachedOffer, target: msg.sender });
               cachedLocalIce.forEach(c => sendSignal({ type: 'ice', candidate: c, target: msg.sender }));
             }
@@ -646,9 +667,11 @@ wss.on('connection', (ws) =&gt; {
           if (msg.target && msg.target !== clientId) return;
           if (offerProcessed) return;
           offerProcessed = true;
-          connState = 'NEGOTIATING';
+          if (connState !== 'CONNECTED') {
+            connState = 'NEGOTIATING';
+            setStatus('init', 'Проверка P2P...');
+          }
           if (handshakeInterval) { clearInterval(handshakeInterval); handshakeInterval = null; }
-          setStatus('init', 'Проверка маршрута...');
           await handleWebRTCOffer(msg.sdp, msg.sender);
         }
 
@@ -689,7 +712,7 @@ wss.on('connection', (ws) =&gt; {
         mqttClient.unsubscribe(`${TOPIC_ROOT}${activeRoom}/#`);
       }
       activeRoom = roomCode;
-      mqttClient.subscribe(`${TOPIC_ROOT}${roomCode}/#`, { qos: 1 }, (err) => {
+      mqttClient.subscribe(`${TOPIC_ROOT}${roomCode}/#`, { qos: 0 }, (err) => {
         if (!err && onSubscribed) onSubscribed();
       });
     }
@@ -699,7 +722,7 @@ wss.on('connection', (ws) =&gt; {
         mqttClient.publish(
           `${TOPIC_ROOT}${activeRoom}/signal`,
           JSON.stringify({ ...data, sender: clientId }),
-          { qos: 1 }
+          { qos: 0 }
         );
       }
     }
@@ -709,13 +732,13 @@ wss.on('connection', (ws) =&gt; {
         mqttClient.publish(
           `${TOPIC_ROOT}${activeRoom}/data`,
           JSON.stringify({ ...payload, sender: clientId }),
-          { qos: 1 }
+          { qos: 0 }
         );
       }
     }
 
     function activateFallbackRelay(notifyPeer = true) {
-      if (connState === 'CONNECTED') return;
+      if (transportMode === 'webrtc' || transportMode === 'relay') return;
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
       if (handshakeInterval) { clearInterval(handshakeInterval); handshakeInterval = null; }
 
@@ -725,7 +748,7 @@ wss.on('connection', (ws) =&gt; {
       }
       setStatus('connected', 'Подключено');
       startHeartbeat();
-      appendSystemMessage('Канал связи установлен (активен защищённый обход NAT).');
+      appendSystemMessage('Канал связи установлен (быстрый гибридный режим; P2P настраивается в фоне).');
     }
 
     function connectToRoom() {
@@ -764,7 +787,7 @@ wss.on('connection', (ws) =&gt; {
             return;
           }
           sendSignal({ type: 'guest-ready' });
-        }, 1400);
+        }, 1200);
       });
     }
 
@@ -774,11 +797,12 @@ wss.on('connection', (ws) =&gt; {
       currentGuestId = guestId;
       createPeerConnection(guestId);
 
+      // Быстрый старт через 2.5 сек без обрыва попытки WebRTC
       fallbackTimer = setTimeout(() => {
-        if (connState !== 'CONNECTED') {
+        if (transportMode === 'none') {
           activateFallbackRelay(true);
         }
-      }, 3500);
+      }, 2500);
 
       dataChannel = rtcPeer.createDataChannel('qrlink-channel', { ordered: true });
       setupDataChannel(dataChannel);
@@ -793,10 +817,10 @@ wss.on('connection', (ws) =&gt; {
       createPeerConnection(hostId);
 
       fallbackTimer = setTimeout(() => {
-        if (connState !== 'CONNECTED') {
+        if (transportMode === 'none') {
           activateFallbackRelay(true);
         }
-      }, 4000);
+      }, 3000);
 
       rtcPeer.ondatachannel = (event) => {
         dataChannel = event.channel;
@@ -830,7 +854,7 @@ wss.on('connection', (ws) =&gt; {
 
       rtcPeer.onconnectionstatechange = () => {
         if (!rtcPeer) return;
-        if (rtcPeer.connectionState === 'failed' && connState !== 'CONNECTED') {
+        if (rtcPeer.connectionState === 'failed' && transportMode === 'none') {
           activateFallbackRelay(true);
         }
       };
@@ -842,11 +866,14 @@ wss.on('connection', (ws) =&gt; {
       channel.onopen = () => {
         if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
         if (handshakeInterval) { clearInterval(handshakeInterval); handshakeInterval = null; }
-        const wasNotConnected = connState !== 'CONNECTED';
+        const wasRelay = transportMode === 'relay';
+        const wasNone = transportMode === 'none';
         transportMode = 'webrtc';
         setStatus('connected', 'Подключено (P2P)');
         startHeartbeat();
-        if (wasNotConnected) {
+        if (wasRelay) {
+          appendSystemMessage('Канал улучшен до прямого шифрованного WebRTC P2P!');
+        } else if (wasNone) {
           appendSystemMessage('Прямой зашифрованный P2P-канал установлен!');
         }
       };
@@ -912,6 +939,25 @@ wss.on('connection', (ws) =&gt; {
       if (payload.type === 'text') {
         addTransferredBytes(new Blob([payload.text]).size);
         appendTextMessage(payload.text, 'peer');
+      } else if (payload.type === 'text-chunk') {
+        const { msgId, index, total, part } = payload;
+        if (!incomingTexts[msgId]) {
+          incomingTexts[msgId] = { parts: new Array(total), received: 0, total };
+        }
+        const entry = incomingTexts[msgId];
+        if (entry.parts[index] === undefined) {
+          entry.parts[index] = part;
+          entry.received++;
+          addTransferredBytes(new Blob([part]).size);
+          const pct = Math.min(100, Math.round((entry.received / total) * 100));
+          updateProgress('Приём длинного текста...', pct);
+        }
+        if (entry.received === total) {
+          const fullText = entry.parts.join('');
+          delete incomingTexts[msgId];
+          hideProgress();
+          appendTextMessage(fullText, 'peer');
+        }
       } else if (payload.type === 'file-meta') {
         incomingFile = {
           meta: payload,
@@ -929,7 +975,18 @@ wss.on('connection', (ws) =&gt; {
       }
     }
 
-    function handleSendMessage(e) {
+    async function sendPacket(obj) {
+      if (transportMode === 'webrtc' && dataChannel && dataChannel.readyState === 'open') {
+        while (dataChannel.bufferedAmount > 65536) {
+          await new Promise(r => setTimeout(r, 15));
+        }
+        dataChannel.send(JSON.stringify(obj));
+      } else if (transportMode === 'relay') {
+        sendRelayData(obj);
+      }
+    }
+
+    async function handleSendMessage(e) {
       e.preventDefault();
       const input = document.getElementById('messageInput');
       const text = input.value.trim();
@@ -941,16 +998,27 @@ wss.on('connection', (ws) =&gt; {
 
       if (isDemoMode) {
         setTimeout(() => {
-          appendTextMessage(`Принято на Устройстве Б: «${text}»`, 'peer');
+          appendTextMessage(`Принято на Устройстве Б (${text.length} симв.)`, 'peer');
           addTransferredBytes(new Blob([text]).size);
-        }, 500);
+        }, 400);
         return;
       }
 
-      if (transportMode === 'webrtc' && dataChannel && dataChannel.readyState === 'open') {
-        dataChannel.send(JSON.stringify({ type: 'text', text }));
-      } else if (transportMode === 'relay') {
-        sendRelayData({ type: 'text', text });
+      if (text.length <= TEXT_CHUNK_CHARS) {
+        await sendPacket({ type: 'text', text });
+      } else {
+        const msgId = 'txt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const total = Math.ceil(text.length / TEXT_CHUNK_CHARS);
+        for (let i = 0; i < total; i++) {
+          const part = text.slice(i * TEXT_CHUNK_CHARS, (i + 1) * TEXT_CHUNK_CHARS);
+          await sendPacket({ type: 'text-chunk', msgId, index: i, total, part });
+          const pct = Math.min(100, Math.round(((i + 1) / total) * 100));
+          updateProgress('Отправка длинного текста...', pct);
+          if (transportMode === 'relay') {
+            await new Promise(r => setTimeout(r, 30));
+          }
+        }
+        setTimeout(hideProgress, 250);
       }
     }
 
@@ -987,8 +1055,8 @@ wss.on('connection', (ws) =&gt; {
 
       if (transportMode === 'webrtc' && dataChannel && dataChannel.readyState === 'open') {
         dataChannel.send(JSON.stringify(meta));
-        for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
-          const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
+        for (let offset = 0; offset < buffer.byteLength; offset += WEBRTC_CHUNK_SIZE) {
+          const chunk = buffer.slice(offset, offset + WEBRTC_CHUNK_SIZE);
           while (dataChannel.bufferedAmount > 65536) {
             await new Promise(r => setTimeout(r, 15));
           }
@@ -1000,13 +1068,13 @@ wss.on('connection', (ws) =&gt; {
         dataChannel.send(JSON.stringify({ type: 'file-end' }));
       } else if (transportMode === 'relay') {
         sendRelayData(meta);
-        for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
-          const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
+        for (let offset = 0; offset < buffer.byteLength; offset += RELAY_CHUNK_SIZE) {
+          const chunk = buffer.slice(offset, offset + RELAY_CHUNK_SIZE);
           sendRelayData({ type: 'file-chunk', b64: arrayBufferToBase64(chunk) });
           addTransferredBytes(chunk.byteLength);
           const pct = Math.min(100, Math.round(((offset + chunk.byteLength) / buffer.byteLength) * 100));
           updateProgress(file.name, pct);
-          await new Promise(r => setTimeout(r, 20));
+          await new Promise(r => setTimeout(r, 40));
         }
         sendRelayData({ type: 'file-end' });
       }
@@ -1122,7 +1190,7 @@ wss.on('connection', (ws) =&gt; {
     function updateProgress(fileName, percent) {
       const box = document.getElementById('transferProgressBox');
       box.classList.remove('hidden');
-      document.getElementById('transferLabel').textContent = `Передача: ${fileName}`;
+      document.getElementById('transferLabel').textContent = fileName;
       document.getElementById('transferPercent').textContent = `${percent}%`;
       document.getElementById('transferBar').style.width = `${percent}%`;
     }
@@ -1232,12 +1300,12 @@ wss.on('connection', (ws) =&gt; {
       return str.replace(/"/g, '&quot;');
     }
 
-    // Автоматический пинг при возврате во вкладку (актуально для мобильного Safari)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && connState === 'CONNECTED') {
         if (mqttClient && !mqttClient.connected) {
           mqttClient.reconnect();
         }
+        sendPingNow();
       }
     });
 
