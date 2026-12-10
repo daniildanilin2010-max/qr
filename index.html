@@ -53,7 +53,7 @@
         <div>
           <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
             Анонимные чаты QR-Link
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.3</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.4</span>
           </h1>
           <p class="text-xs text-slate-400 hidden sm:block">Прямой обмен текстом и файлами без регистрации и хранения на сервере</p>
         </div>
@@ -279,7 +279,7 @@
           <h4 class="font-semibold text-white mb-2">1. Гибридная отказоустойчивая схема WebRTC + Reliable Relay</h4>
           <ul class="list-disc list-inside space-y-1 text-xs text-slate-400">
             <li><strong class="text-slate-200">Приоритет P2P (WebRTC DataChannel):</strong> прямой канал между браузерами с обязательным шифрованием DTLS и STUN-серверами (<code>stun.yandex.ru:3478</code>, <code>stun.cloudflare.com:3478</code>).</li>
-            <li><strong class="text-slate-200">Гарантированная доставка (Application ACK + Retry):</strong> каждый пакет подтверждается получателем; при потере в беспроводной сети срабатывает автоматическая ретрансляция с дедупликацией по ID.</li>
+            <li><strong class="text-slate-200">Гарантированная доставка (Application ACK + Retry):</strong> каждый пакет подтверждается получателем на прикладном уровне поверх транспорта без накладных расходов MQTT QoS 1; при потере срабатывает ретрансляция с дедупликацией по ID.</li>
             <li><strong class="text-slate-200">Чанкинг длинного текста и файлов:</strong> сообщения свыше 1 200 символов нарезаются на фрагменты по ~2,4 КБ UTF-8 и собираются в ОЗУ получателя.</li>
           </ul>
         </div>
@@ -325,32 +325,23 @@ wss.on('connection', (ws) =&gt; {
   <script>
     lucide.createIcons();
 
-    const BROKER_PRIMARY = 'wss://broker.hivemq.com:8884/mqtt';
-    const BROKER_BACKUP = 'wss://broker.emqx.io:8084/mqtt';
+    const BROKER_PRIMARY = 'wss://broker.emqx.io:8084/mqtt';
+    const BROKER_BACKUP = 'wss://broker.hivemq.com:8884/mqtt';
     let currentBrokerUrl = BROKER_PRIMARY;
 
-    const TOPIC_ROOT = 'qrlink-p2p-v33/';
-    const WEBRTC_CHUNK_SIZE = 16384; // 16 KB
-    const RELAY_CHUNK_SIZE = 8192;   // 8 KB (~11 KB Base64 — безопасно для любого брокера)
-    const TEXT_CHUNK_CHARS = 1200;   // 1200 символов (~2.4 KB UTF-8 — проходит гарантированно)
+    const TOPIC_ROOT = 'qrlink-p2p-v34/';
+    const WEBRTC_CHUNK_SIZE = 16384;
+    const RELAY_CHUNK_SIZE = 8192;
+    const TEXT_CHUNK_CHARS = 1200;
 
+    // Быстрые STUN без медленного TURN-пула, чтобы локальный P2P поднимался за < 500 мс
     const RTC_CONFIG = {
       iceServers: [
         { urls: 'stun:stun.yandex.ru:3478' },
         { urls: 'stun:stun.cloudflare.com:3478' },
-        { urls: 'stun:stun.l.google.com:19302' },
-        {
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        },
-        {
-          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        }
+        { urls: 'stun:stun.l.google.com:19302' }
       ],
-      iceCandidatePoolSize: 6
+      iceCandidatePoolSize: 0
     };
 
     const clientId = 'peer_' + Math.random().toString(36).substring(2, 10);
@@ -362,9 +353,8 @@ wss.on('connection', (ws) =&gt; {
     let isGuest = false;
     let isDemoMode = false;
 
-    // Состояние: 'INIT' | 'WAITING' | 'NEGOTIATING' | 'CONNECTED'
     let connState = 'INIT';
-    let transportMode = 'none'; // 'none' | 'relay' | 'webrtc'
+    let transportMode = 'none';
     let webrtcConfirmedByPeer = false;
     let fallbackTimer = null;
     let heartbeatTimer = null;
@@ -378,7 +368,6 @@ wss.on('connection', (ws) =&gt; {
     let offerProcessed = false;
     let remoteIceQueue = [];
 
-    // Надёжная доставка с ACK, буферизацией и ручным повтором
     const pendingAcks = new Map();
     const outgoingMessages = new Map();
     const processedPacketIds = new Set();
@@ -547,7 +536,7 @@ wss.on('connection', (ws) =&gt; {
 
     function clearRetainedRoom(roomCode) {
       if (mqttClient && mqttClient.connected && roomCode) {
-        mqttClient.publish(`${TOPIC_ROOT}${roomCode}/host`, '', { qos: 1, retain: true });
+        mqttClient.publish(`${TOPIC_ROOT}${roomCode}/host`, '', { qos: 0, retain: true });
       }
     }
 
@@ -564,7 +553,7 @@ wss.on('connection', (ws) =&gt; {
     function startHeartbeat() {
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       sendPingNow();
-      heartbeatTimer = setInterval(sendPingNow, 4000);
+      heartbeatTimer = setInterval(sendPingNow, 3000);
     }
 
     function flushPendingMessages() {
@@ -589,14 +578,14 @@ wss.on('connection', (ws) =&gt; {
       mqttClient = mqtt.connect(currentBrokerUrl, {
         clientId: clientId + '_' + Math.random().toString(16).slice(2, 6),
         clean: true,
-        keepalive: 20,
-        connectTimeout: 8000,
-        reconnectPeriod: 1500
+        keepalive: 15,
+        connectTimeout: 6000,
+        reconnectPeriod: 1000
       });
 
       mqttClient.on('connect', () => {
         if (connState === 'CONNECTED' && activeRoom) {
-          mqttClient.subscribe(`${TOPIC_ROOT}${activeRoom}/#`, { qos: 1 }, () => {
+          subscribeToRoom(activeRoom, () => {
             flushPendingMessages();
             sendPingNow();
           });
@@ -615,7 +604,7 @@ wss.on('connection', (ws) =&gt; {
             mqttClient.publish(
               `${TOPIC_ROOT}${myRoomCode}/host`,
               JSON.stringify({ online: true, hostId: clientId, ts: Date.now() }),
-              { qos: 1, retain: true }
+              { qos: 0, retain: true }
             );
             setStatus('waiting', 'Ожидание подключения');
           });
@@ -630,7 +619,7 @@ wss.on('connection', (ws) =&gt; {
         let msg;
         try { msg = JSON.parse(raw); } catch (e) { return; }
 
-        if (topic.endsWith('/data')) {
+        if (topic.includes('/data/')) {
           if (msg.sender === clientId) return;
           handleRelayPayload(msg);
           return;
@@ -644,7 +633,7 @@ wss.on('connection', (ws) =&gt; {
           return;
         }
 
-        if (!topic.endsWith('/signal')) return;
+        if (!topic.includes('/signal/')) return;
         if (msg.sender === clientId) return;
 
         if (msg.type === 'guest-ready' && !isGuest) {
@@ -718,28 +707,30 @@ wss.on('connection', (ws) =&gt; {
         mqttClient.unsubscribe(`${TOPIC_ROOT}${activeRoom}/#`);
       }
       activeRoom = roomCode;
-      mqttClient.subscribe(`${TOPIC_ROOT}${roomCode}/#`, { qos: 1 }, (err) => {
+      // QoS 0: мгновенная подписка и доставка без зависаний PUBACK на смартфонах
+      mqttClient.subscribe(`${TOPIC_ROOT}${roomCode}/#`, { qos: 0 }, (err) => {
         if (!err && onSubscribed) onSubscribed();
       });
     }
 
+    // Раздельные исходящие топики (/signal/${clientId}) + QoS 0 для мгновенной отправки без очередей
     function sendSignal(data) {
-      if (mqttClient && activeRoom) {
+      if (mqttClient && mqttClient.connected && activeRoom) {
         mqttClient.publish(
-          `${TOPIC_ROOT}${activeRoom}/signal`,
+          `${TOPIC_ROOT}${activeRoom}/signal/${clientId}`,
           JSON.stringify({ ...data, sender: clientId }),
-          { qos: 1 }
+          { qos: 0 }
         );
       }
     }
 
-    // Без блокировки mqttClient.connected — mqtt.js буферизирует QoS 1 при реконнекте
+    // Раздельные исходящие топики (/data/${clientId}) + QoS 0 (наш собственный ACK гарантирует доставку!)
     function sendRelayData(payload) {
-      if (mqttClient && activeRoom) {
+      if (mqttClient && mqttClient.connected && activeRoom) {
         mqttClient.publish(
-          `${TOPIC_ROOT}${activeRoom}/data`,
+          `${TOPIC_ROOT}${activeRoom}/data/${clientId}`,
           JSON.stringify({ ...payload, sender: clientId }),
-          { qos: 1 }
+          { qos: 0 }
         );
       }
     }
@@ -784,7 +775,7 @@ wss.on('connection', (ws) =&gt; {
 
         handshakeInterval = setInterval(() => {
           attempts++;
-          if (offerProcessed || connState === 'CONNECTED' || attempts > 10) {
+          if (offerProcessed || connState === 'CONNECTED' || attempts > 12) {
             clearInterval(handshakeInterval);
             handshakeInterval = null;
             if (!offerProcessed && connState !== 'CONNECTED') {
@@ -794,7 +785,7 @@ wss.on('connection', (ws) =&gt; {
             return;
           }
           sendSignal({ type: 'guest-ready' });
-        }, 1200);
+        }, 900);
       });
     }
 
@@ -964,7 +955,6 @@ wss.on('connection', (ws) =&gt; {
       if (payload.type === 'pong') {
         const rtt = Math.max(1, Date.now() - payload.ts);
         document.getElementById('telemetryPing').textContent = `${rtt} мс`;
-        // Канал подтверждён живым — мгновенно досылаем всё, что ждёт ACK
         flushPendingMessages();
         return;
       }
@@ -1069,7 +1059,7 @@ wss.on('connection', (ws) =&gt; {
             return;
           }
           tryTransmit();
-        }, 1200);
+        }, 900);
       });
     }
 
@@ -1196,7 +1186,7 @@ wss.on('connection', (ws) =&gt; {
           addTransferredBytes(chunk.byteLength);
           const pct = Math.min(100, Math.round(((offset + chunk.byteLength) / buffer.byteLength) * 100));
           updateProgress(file.name, pct);
-          await new Promise(r => setTimeout(r, 35));
+          await new Promise(r => setTimeout(r, 25));
         }
         sendRelayData({ type: 'file-end' });
       }
