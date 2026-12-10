@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Анонимные чаты QR-Link — Передача текста и файлов по QR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- MQTT over WebSocket для надёжного WebRTC Signaling -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f19;
+      color: #f1f5f9;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #111827; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    #qrcode img, #qrcode canvas { margin: 0 auto; border-radius: 8px; }
+    .glass-panel {
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i data-lucide="qr-code" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
+            Анонимные чаты QR-Link
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">WebRTC P2P</span>
+          </h1>
+          <p class="text-xs text-slate-400">Прямой обмен без регистрации и хранения на сервере</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="demoModeBtn" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Демо-режим (в одном окне)</span>
+        </button>
+        <button onclick="openArchModal()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5">
+          <i data-lucide="code-2" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>О проекте и код</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Connection & QR Pairing -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+      <div class="glass-panel rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Состояние канала</span>
+          <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="statusText">Инициализация...</span>
+          </div>
+        </div>
+
+        <!-- QR Box -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-5 flex flex-col items-center text-center">
+          <div id="qrcodeWrapper" class="bg-white p-3.5 rounded-xl shadow-inner mb-4 relative">
+            <div id="qrcode" class="w-[180px] h-[180px] flex items-center justify-center text-slate-800 text-xs">
+              Генерация QR...
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-400 mb-2">Отсканируйте QR-код камерой второго устройства или передайте код комнаты:</p>
+
+          <div class="flex items-center gap-2 w-full max-w-xs">
+            <div class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-lg font-bold tracking-[0.2em] text-cyan-300 text-center select-all" id="roomCodeDisplay">
+              ------
+            </div>
+            <button onclick="copyRoomCode()" title="Копировать код" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+            <button onclick="copyShareLink()" title="Копировать прямую ссылку" class="p-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
+              <i data-lucide="link" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <span id="copyToast" class="text-[11px] text-emerald-400 mt-1.5 h-4 opacity-0 transition-opacity">Скопировано в буфер обмена!</span>
+        </div>
+
+        <!-- Manual Connect Input -->
+        <div class="mt-4 pt-4 border-t border-slate-800/80">
+          <label class="block text-xs font-medium text-slate-400 mb-2">Подключиться к существующей комнате:</label>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="targetRoomInput"
+              maxlength="6"
+              placeholder="Введите 6-значный код"
+              class="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-sm font-mono uppercase tracking-widest text-white placeholder:text-slate-600 placeholder:font-sans placeholder:tracking-normal"
+            />
+            <button onclick="connectToRoom()" id="connectBtn" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition flex items-center gap-1.5">
+              <i data-lucide="plug" class="w-4 h-4"></i>
+              <span>Связать</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Terminate Session -->
+        <div class="mt-4 pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
+          <div class="text-[11px] text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span>DTLS-шифрование • Сессия в ОЗУ</span>
+          </div>
+          <button onclick="resetSession()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Завершить и очистить</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- How it works mini-guide -->
+      <div class="glass-panel rounded-2xl p-4 text-xs text-slate-400 space-y-2">
+        <div class="font-semibold text-slate-200 flex items-center gap-1.5">
+          <i data-lucide="info" class="w-4 h-4 text-cyan-400"></i>
+          <span>Схема работы прототипа</span>
+        </div>
+        <ol class="list-decimal list-inside space-y-1 text-slate-400 leading-relaxed">
+          <li>Устройство А генерирует ID комнаты и QR-ссылку <code class="text-slate-300 bg-slate-800 px-1 rounded">?room=XXXXXX</code>.</li>
+          <li>Устройство Б сканирует QR-код и устанавливает прямой канал <strong class="text-slate-200">WebRTC DataChannel</strong>.</li>
+          <li>Текст и файлы (чанками по 16 КБ) передаются напрямую между браузерами.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Right Column: Anonymous Chat & File Transfer -->
+    <section class="lg:col-span-7 glass-panel rounded-2xl shadow-xl flex flex-col h-[620px] overflow-hidden relative" id="dropZone">
+      <div id="dragOverlay" class="hidden absolute inset-0 z-20 bg-indigo-950/90 backdrop-blur-sm border-2 border-dashed border-indigo-400 rounded-2xl flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 flex items-center justify-center mb-3">
+          <i data-lucide="upload-cloud" class="w-8 h-8 text-indigo-300"></i>
+        </div>
+        <p class="text-lg font-semibold text-white">Отпустите файл для мгновенной отправки</p>
+        <p class="text-xs text-indigo-300 mt-1">Прямая P2P-передача без ограничения облачных хранилищ</p>
+      </div>
+
+      <div class="px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-cyan-400">
+            <i data-lucide="messages-square" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold text-white">Защищённый канал обмена</h2>
+            <p id="peerSubtitle" class="text-[11px] text-slate-400">Ожидание второго устройства...</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-mono text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-md border border-slate-700/70">
+          RAM-Only Session
+        </span>
+      </div>
+
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-5 space-y-3.5">
+        <div class="flex justify-center">
+          <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl px-4 py-2.5 text-xs text-slate-300 max-w-md text-center">
+            Комната создана. Передайте QR-код или 6-значный код второму устройству. После закрытия вкладки вся переписка бесследно удаляется.
+          </div>
+        </div>
+      </div>
+
+      <div id="transferProgressBox" class="hidden px-5 py-2.5 bg-slate-900 border-t border-slate-800">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span id="transferLabel" class="text-cyan-300 font-medium truncate max-w-[70%]">Передача файла...</span>
+          <span id="transferPercent" class="font-mono text-slate-300">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="transferBar" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-900/80 border-t border-slate-800/80">
+        <form id="messageForm" onsubmit="handleSendMessage(event)" class="flex items-center gap-2">
+          <input type="file" id="fileInput" class="hidden" onchange="handleFileSelect(event)" />
+          <button
+            type="button"
+            id="attachBtn"
+            onclick="document.getElementById('fileInput').click()"
+            disabled
+            title="Прикрепить файл"
+            class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition shrink-0">
+            <i data-lucide="paperclip" class="w-5 h-5"></i>
+          </button>
+
+          <input
+            type="text"
+            id="messageInput"
+            disabled
+            placeholder="Сначала свяжите устройства по QR или коду..."
+            autocomplete="off"
+            class="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none disabled:opacity-50 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-500"
+          />
+
+          <button
+            type="submit"
+            id="sendBtn"
+            disabled
+            class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium text-sm transition flex items-center gap-1.5 shrink-0">
+            <span>Отправить</span>
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Architecture & Code Modal -->
+  <div id="archModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="cpu" class="w-5 h-5 text-cyan-400"></i>
+          <h3 class="font-bold text-white text-base">Архитектура и код проекта для защиты («Инженеры будущего»)</h3>
+        </div>
+        <button onclick="closeArchModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-300 leading-relaxed">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <h4 class="font-semibold text-white mb-2">1. Почему выбран WebRTC DataChannel, а не загрузка на сервер?</h4>
+          <ul class="list-disc list-inside space-y-1 text-xs text-slate-400">
+            <li><strong class="text-slate-200">Конфиденциальность:</strong> файлы не сохраняются на промежуточном сервере — трафик идёт напрямую между браузерами с обязательным шифрованием DTLS.</li>
+            <li><strong class="text-slate-200">Скорость и отсутствие лимитов:</strong> при нахождении устройств в одной Wi-Fi сети данные передаются по локальному маршруту без затрат внешнего трафика сервера.</li>
+            <li><strong class="text-slate-200">Роль сигнального сервера:</strong> нужен только в первые 1–2 секунды для обмена сетевыми параметрами (SDP-офферами и ICE-кандидатами).</li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="font-semibold text-white mb-2">2. Алгоритм передачи файлов чанками (Chunking)</h4>
+          <p class="text-xs text-slate-400 mb-2">Чтобы избежать переполнения буфера канала WebRTC, бинарный файл (<code class="text-cyan-300">ArrayBuffer</code>) нарезается на пакеты по 16 КБ с передачей метаданных в заголовке:</p>
+          <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-cyan-200 overflow-x-auto">const CHUNK_SIZE = 16384; // 16 КБ на пакет
+const buffer = await file.arrayBuffer();
+dataChannel.send(JSON.stringify({ type: 'file-meta', name: file.name, size: file.size }));
+
+for (let offset = 0; offset &lt; buffer.byteLength; offset += CHUNK_SIZE) {
+  const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
+  dataChannel.send(chunk);
+}</pre>
+        </div>
+
+        <div>
+          <h4 class="font-semibold text-white mb-2">3. Код собственного сигнального сервера на Node.js (WebSocket)</h4>
+          <p class="text-xs text-slate-400 mb-2">Для развёртывания в локальной сети (схема со слайда 7):</p>
+          <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-emerald-300 overflow-x-auto">const WebSocket = require('ws');
+const wss = new WebSocket.Server({ port: 8080 });
+const rooms = new Map();
+
+wss.on('connection', (ws) =&gt; {
+  ws.on('message', (msg) =&gt; {
+    const data = JSON.parse(msg);
+    if (data.type === 'join') {
+      if (!rooms.has(data.room)) rooms.set(data.room, []);
+      rooms.get(data.room).push(ws);
+    } else if (rooms.has(data.room)) {
+      rooms.get(data.room).forEach(client =&gt; {
+        if (client !== ws &amp;&amp; client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify(data));
+        }
+      });
+    }
+  });
+});</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    const BROKERS = [
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://broker.hivemq.com:8884/mqtt'
+    ];
+    const TOPIC_PREFIX = 'qrlink-p2p-2026/';
+    const CHUNK_SIZE = 16384; // 16 KB
+    const RTC_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    const clientId = 'peer_' + Math.random().toString(36).substring(2, 10);
+    let mqttClient = null;
+    let rtcPeer = null;
+    let dataChannel = null;
+    let myRoomCode = '';
+    let activeTopic = '';
+    let isInitiator = false;
+    let isDemoMode = false;
+    let brokerIndex = 0;
+
+    // Буфер входящего файла
+    let incomingFile = {
+      meta: null,
+      chunks: [],
+      receivedBytes: 0
+    };
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let result = '';
+      for (let i = 0; i < 6; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return result;
+    }
+
+    function setStatus(state, text) {
+      const badge = document.getElementById('statusBadge');
+      const dot = document.getElementById('statusDot');
+      const label = document.getElementById('statusText');
+      label.textContent = text;
+
+      badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ';
+      dot.className = 'w-2 h-2 rounded-full ';
+
+      if (state === 'connected') {
+        badge.className += 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        dot.className += 'bg-emerald-400';
+        enableChatControls(true);
+      } else if (state === 'waiting') {
+        badge.className += 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+        dot.className += 'bg-cyan-400 animate-pulse';
+        enableChatControls(false);
+      } else if (state === 'error') {
+        badge.className += 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        dot.className += 'bg-rose-400';
+        enableChatControls(false);
+      } else {
+        badge.className += 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        dot.className += 'bg-amber-400 animate-pulse';
+        enableChatControls(false);
+      }
+    }
+
+    function enableChatControls(enabled) {
+      const input = document.getElementById('messageInput');
+      const sendBtn = document.getElementById('sendBtn');
+      const attachBtn = document.getElementById('attachBtn');
+      const subtitle = document.getElementById('peerSubtitle');
+
+      input.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+      attachBtn.disabled = !enabled;
+
+      if (enabled) {
+        input.placeholder = 'Введите сообщение или перетащите файл...';
+        subtitle.textContent = isDemoMode
+          ? 'Демо-режим: эмуляция второго устройства активна'
+          : 'P2P-соединение установлено • Канал зашифрован';
+        subtitle.className = 'text-[11px] text-emerald-400';
+      } else {
+        input.placeholder = 'Сначала свяжите устройства по QR или коду...';
+        subtitle.textContent = 'Ожидание второго устройства...';
+        subtitle.className = 'text-[11px] text-slate-400';
+      }
+    }
+
+    function renderQRCode(roomCode) {
+      const qrContainer = document.getElementById('qrcode');
+      qrContainer.innerHTML = '';
+      document.getElementById('roomCodeDisplay').textContent = roomCode;
+
+      const baseUrl = window.location.href.split('?')[0];
+      const shareUrl = `${baseUrl}?room=${roomCode}`;
+
+      new QRCode(qrContainer, {
+        text: shareUrl,
+        width: 180,
+        height: 180,
+        colorDark: '#0f172a',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    // Инициализация WebSocket Signaling
+    function initSignaling() {
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+      }
+      if (rtcPeer) {
+        try { rtcPeer.close(); } catch (e) {}
+        rtcPeer = null;
+      }
+
+      myRoomCode = generateRoomCode();
+      renderQRCode(myRoomCode);
+      setStatus('init', 'Подключение к signaling...');
+
+      const brokerUrl = BROKERS[brokerIndex % BROKERS.length];
+      mqttClient = mqtt.connect(brokerUrl, {
+        clientId: clientId + '_' + Math.random().toString(16).slice(2, 6),
+        clean: true,
+        connectTimeout: 6000,
+        reconnectPeriod: 3000
+      });
+
+      mqttClient.on('connect', () => {
+        const params = new URLSearchParams(window.location.search);
+        const urlRoom = params.get('room');
+
+        if (urlRoom && urlRoom.trim().length >= 4 && urlRoom.toUpperCase() !== myRoomCode) {
+          const target = urlRoom.trim().toUpperCase();
+          document.getElementById('targetRoomInput').value = target;
+          joinRoomAsGuest(target);
+        } else {
+          subscribeToRoom(myRoomCode);
+          setStatus('waiting', 'Ожидание подключения');
+        }
+      });
+
+      mqttClient.on('message', async (topic, payloadBuf) => {
+        if (topic !== activeTopic) return;
+        let msg;
+        try {
+          msg = JSON.parse(payloadBuf.toString());
+        } catch (e) { return; }
+
+        if (msg.sender === clientId) return;
+
+        // Устройство Б вошло в комнату -> Устройство А создаёт WebRTC Offer
+        if (msg.type === 'guest-ready' && !isInitiator) {
+          appendSystemMessage('Второе устройство отсканировало QR-код. Установка P2P-канала...');
+          await startWebRTCHost();
+        } else if (msg.type === 'offer' && isInitiator) {
+          await handleWebRTCOffer(msg.sdp);
+        } else if (msg.type === 'answer' && !isInitiator) {
+          if (rtcPeer) {
+            await rtcPeer.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          }
+        } else if (msg.type === 'ice') {
+          if (rtcPeer && msg.candidate) {
+            try {
+              await rtcPeer.addIceCandidate(new RTCIceCandidate(msg.candidate));
+            } catch (e) {}
+          }
+        }
+      });
+
+      mqttClient.on('error', () => {
+        brokerIndex++;
+        if (brokerIndex < BROKERS.length * 2) {
+          setStatus('init', 'Смена резервного узла...');
+        } else {
+          setStatus('error', 'Ошибка сети / Signaling');
+        }
+      });
+    }
+
+    function subscribeToRoom(roomCode) {
+      if (activeTopic && mqttClient) {
+        mqttClient.unsubscribe(activeTopic);
+      }
+      activeTopic = TOPIC_PREFIX + roomCode;
+      mqttClient.subscribe(activeTopic);
+    }
+
+    function sendSignal(data) {
+      if (mqttClient && mqttClient.connected && activeTopic) {
+        mqttClient.publish(activeTopic, JSON.stringify({ ...data, sender: clientId }));
+      }
+    }
+
+    // Ручное подключение по коду (Устройство Б)
+    function connectToRoom() {
+      const rawCode = document.getElementById('targetRoomInput').value.trim().toUpperCase();
+      if (rawCode.length < 4) {
+        appendSystemMessage('Введите корректный 6-значный код комнаты.');
+        return;
+      }
+      if (rawCode === myRoomCode) {
+        appendSystemMessage('Нельзя подключиться к собственной комнате. Откройте сайт на втором устройстве или включите Демо-режим.');
+        return;
+      }
+      joinRoomAsGuest(rawCode);
+    }
+
+    function joinRoomAsGuest(roomCode) {
+      isInitiator = true;
+      subscribeToRoom(roomCode);
+      setStatus('init', `Подключение к ${roomCode}...`);
+      setTimeout(() => {
+        sendSignal({ type: 'guest-ready' });
+      }, 300);
+    }
+
+    // Создание WebRTC соединения (Устройство А — хост)
+    async function startWebRTCHost() {
+      createPeerConnection();
+      dataChannel = rtcPeer.createDataChannel('qrlink-channel', { ordered: true });
+      setupDataChannel(dataChannel);
+
+      const offer = await rtcPeer.createOffer();
+      await rtcPeer.setLocalDescription(offer);
+      sendSignal({ type: 'offer', sdp: rtcPeer.localDescription });
+    }
+
+    // Приём WebRTC Offer (Устройство Б — гость)
+    async function handleWebRTCOffer(sdp) {
+      createPeerConnection();
+      rtcPeer.ondatachannel = (event) => {
+        dataChannel = event.channel;
+        setupDataChannel(dataChannel);
+      };
+
+      await rtcPeer.setRemoteDescription(new RTCSessionDescription(sdp));
+      const answer = await rtcPeer.createAnswer();
+      await rtcPeer.setLocalDescription(answer);
+      sendSignal({ type: 'answer', sdp: rtcPeer.localDescription });
+    }
+
+    function createPeerConnection() {
+      if (rtcPeer) {
+        try { rtcPeer.close(); } catch (e) {}
+      }
+      rtcPeer = new RTCPeerConnection(RTC_CONFIG);
+
+      rtcPeer.onicecandidate = (event) => {
+        if (event.candidate) {
+          sendSignal({ type: 'ice', candidate: event.candidate });
+        }
+      };
+
+      rtcPeer.onconnectionstatechange = () => {
+        if (rtcPeer.connectionState === 'disconnected' || rtcPeer.connectionState === 'failed') {
+          setStatus('waiting', 'Соединение разорвано');
+          appendSystemMessage('P2P-соединение со вторым устройством прервано.');
+        }
+      };
+    }
+
+    function setupDataChannel(channel) {
+      channel.binaryType = 'arraybuffer';
+
+      channel.onopen = () => {
+        setStatus('connected', 'Подключено (P2P)');
+        appendSystemMessage('Прямой зашифрованный канал связи установлен!');
+      };
+
+      channel.onmessage = (event) => {
+        handleIncomingData(event.data);
+      };
+
+      channel.onclose = () => {
+        setStatus('waiting', 'Собеседник отключился');
+        appendSystemMessage('Второе устройство закрыло сессию.');
+      };
+    }
+
+    // Обработка входящих данных (JSON-заголовки + бинарные чанки)
+    function handleIncomingData(data) {
+      if (typeof data === 'string') {
+        let payload;
+        try { payload = JSON.parse(data); } catch (e) { return; }
+
+        if (payload.type === 'text') {
+          appendTextMessage(payload.text, 'peer');
+        } else if (payload.type === 'file-meta') {
+          incomingFile = {
+            meta: payload,
+            chunks: [],
+            receivedBytes: 0
+          };
+          updateProgress(payload.name, 0);
+        } else if (payload.type === 'file-end') {
+          if (!incomingFile.meta) return;
+          const blob = new Blob(incomingFile.chunks, { type: incomingFile.meta.mime || 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          appendFileMessage(incomingFile.meta.name, incomingFile.meta.size, url, 'peer');
+          hideProgress();
+          incomingFile = { meta: null, chunks: [], receivedBytes: 0 };
+        }
+      } else if (data instanceof ArrayBuffer) {
+        if (!incomingFile.meta) return;
+        incomingFile.chunks.push(data);
+        incomingFile.receivedBytes += data.byteLength;
+        const pct = Math.min(100, Math.round((incomingFile.receivedBytes / incomingFile.meta.size) * 100));
+        updateProgress(incomingFile.meta.name, pct);
+      }
+    }
+
+    // Отправка текста
+    function handleSendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      appendTextMessage(text, 'self');
+      input.value = '';
+
+      if (isDemoMode) {
+        setTimeout(() => {
+          appendTextMessage(`Принято на Устройстве Б: «${text}»`, 'peer');
+        }, 600);
+        return;
+      }
+
+      if (dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify({ type: 'text', text }));
+      }
+    }
+
+    // Отправка файла чанками по 16 КБ
+    async function sendFile(file) {
+      if (!file) return;
+      if (!isDemoMode && (!dataChannel || dataChannel.readyState !== 'open')) {
+        appendSystemMessage('Сначала подключите второе устройство.');
+        return;
+      }
+
+      const localUrl = URL.createObjectURL(file);
+      appendFileMessage(file.name, file.size, localUrl, 'self');
+
+      if (isDemoMode) {
+        updateProgress(file.name, 45);
+        setTimeout(() => {
+          updateProgress(file.name, 100);
+          setTimeout(() => {
+            hideProgress();
+            appendFileMessage(file.name, file.size, localUrl, 'peer');
+          }, 300);
+        }, 450);
+        return;
+      }
+
+      const buffer = await file.arrayBuffer();
+      dataChannel.send(JSON.stringify({
+        type: 'file-meta',
+        name: file.name,
+        size: file.size,
+        mime: file.type
+      }));
+
+      for (let offset = 0; offset < buffer.byteLength; offset += CHUNK_SIZE) {
+        const chunk = buffer.slice(offset, offset + CHUNK_SIZE);
+        // Контроль переполнения буфера WebRTC
+        while (dataChannel.bufferedAmount > 65536) {
+          await new Promise(r => setTimeout(r, 15));
+        }
+        dataChannel.send(chunk);
+        const pct = Math.min(100, Math.round(((offset + chunk.byteLength) / buffer.byteLength) * 100));
+        updateProgress(file.name, pct);
+      }
+
+      dataChannel.send(JSON.stringify({ type: 'file-end' }));
+      setTimeout(hideProgress, 400);
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) sendFile(file);
+      e.target.value = '';
+    }
+
+    // UI сообщений
+    function appendSystemMessage(text) {
+      const feed = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-center';
+      div.innerHTML = `<div class="bg-slate-800/60 border border-slate-700/60 rounded-xl px-3.5 py-1.5 text-[11px] text-slate-300 text-center">${escapeHtml(text)}</div>`;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function appendTextMessage(text, sender) {
+      const feed = document.getElementById('chatMessages');
+      const isSelf = sender === 'self';
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex flex-col ${isSelf ? 'items-end' : 'items-start'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = `max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-md relative group ${
+        isSelf
+          ? 'bg-indigo-600 text-white rounded-br-sm'
+          : 'bg-slate-800 text-slate-100 border border-slate-700 rounded-bl-sm'
+      }`;
+
+      bubble.innerHTML = `
+        <div class="whitespace-pre-wrap break-words">${escapeHtml(text)}</div>
+        <div class="flex items-center justify-end gap-2 mt-1 text-[10px] ${isSelf ? 'text-indigo-200' : 'text-slate-400'}">
+          <span>${isSelf ? 'Вы' : 'Устройство Б'} • ${time}</span>
+          <button onclick="copyBubbleText(this)" data-text="${escapeAttr(text)}" class="hover:text-white underline">Копировать</button>
+        </div>
+      `;
+
+      wrapper.appendChild(bubble);
+      feed.appendChild(wrapper);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function appendFileMessage(name, size, downloadUrl, sender) {
+      const feed = document.getElementById('chatMessages');
+      const isSelf = sender === 'self';
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex flex-col ${isSelf ? 'items-end' : 'items-start'}`;
+
+      const card = document.createElement('div');
+      card.className = `max-w-[85%] rounded-2xl p-3.5 border shadow-md flex items-center gap-3 ${
+        isSelf
+          ? 'bg-indigo-950/80 border-indigo-500/40 text-white rounded-br-sm'
+          : 'bg-slate-800/90 border-slate-700 text-slate-100 rounded-bl-sm'
+      }`;
+
+      card.innerHTML = `
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 shrink-0">
+          <i data-lucide="file-text" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-medium truncate" title="${escapeAttr(name)}">${escapeHtml(name)}</div>
+          <div class="text-[11px] text-slate-400">${formatBytes(size)} • ${time}</div>
+        </div>
+        <a href="${downloadUrl}" download="${escapeAttr(name)}" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition shrink-0">
+          Скачать
+        </a>
+      `;
+
+      wrapper.appendChild(card);
+      feed.appendChild(wrapper);
+      lucide.createIcons();
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function updateProgress(fileName, percent) {
+      const box = document.getElementById('transferProgressBox');
+      box.classList.remove('hidden');
+      document.getElementById('transferLabel').textContent = `Передача: ${fileName}`;
+      document.getElementById('transferPercent').textContent = `${percent}%`;
+      document.getElementById('transferBar').style.width = `${percent}%`;
+    }
+
+    function hideProgress() {
+      document.getElementById('transferProgressBox').classList.add('hidden');
+    }
+
+    function toggleDemoMode() {
+      isDemoMode = !isDemoMode;
+      const btn = document.getElementById('demoModeBtn');
+      if (isDemoMode) {
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5';
+        setStatus('connected', 'Демо-режим (P2P)');
+        appendSystemMessage('Включён демо-режим для проверки интерфейса и создания скриншотов.');
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition flex items-center gap-1.5';
+        resetSession();
+      }
+    }
+
+    function resetSession() {
+      isDemoMode = false;
+      isInitiator = false;
+      if (dataChannel) { try { dataChannel.close(); } catch (e) {} dataChannel = null; }
+      if (rtcPeer) { try { rtcPeer.close(); } catch (e) {} rtcPeer = null; }
+      document.getElementById('chatMessages').innerHTML = '';
+      document.getElementById('targetRoomInput').value = '';
+      window.history.replaceState({}, document.title, window.location.pathname);
+      appendSystemMessage('Предыдущая сессия удалена из ОЗУ. Сгенерирована новая комната.');
+      initSignaling();
+    }
+
+    function copyRoomCode() {
+      navigator.clipboard.writeText(myRoomCode);
+      showCopyToast('Код комнаты скопирован!');
+    }
+
+    function copyShareLink() {
+      const baseUrl = window.location.href.split('?')[0];
+      navigator.clipboard.writeText(`${baseUrl}?room=${myRoomCode}`);
+      showCopyToast('Прямая ссылка скопирована!');
+    }
+
+    function copyBubbleText(btn) {
+      navigator.clipboard.writeText(btn.getAttribute('data-text'));
+      const orig = btn.textContent;
+      btn.textContent = 'Готово!';
+      setTimeout(() => (btn.textContent = orig), 1200);
+    }
+
+    function showCopyToast(msg) {
+      const toast = document.getElementById('copyToast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 1800);
+    }
+
+    // Drag & Drop файлов
+    const dropZone = document.getElementById('dropZone');
+    const dragOverlay = document.getElementById('dragOverlay');
+    let dragCounter = 0;
+
+    dropZone.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dragOverlay.classList.remove('hidden');
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter === 0) dragOverlay.classList.add('hidden');
+    });
+
+    dropZone.addEventListener('dragover', (e) => e.preventDefault());
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dragOverlay.classList.add('hidden');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        sendFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    function openArchModal() { document.getElementById('archModal').classList.remove('hidden'); }
+    function closeArchModal() { document.getElementById('archModal').classList.add('hidden'); }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 Б';
+      const k = 1024;
+      const sizes = ['Б', 'КБ', 'МБ', 'ГБ'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function escapeAttr(str) {
+      return str.replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', initSignaling);
+  </script>
+</body>
+</html>
