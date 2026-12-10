@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -10,62 +10,196 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    /* ==================== 1. СВЕТЛАЯ / ТЁМНАЯ ТЕМА ==================== */
+    :root[data-theme="dark"] {
+      --bg-main: #070b14;
+      --bg-grad-1: rgba(79, 70, 229, 0.14);
+      --bg-grad-2: rgba(6, 182, 212, 0.12);
+      --header-bg: rgba(2, 6, 23, 0.78);
+      --panel-bg: rgba(15, 23, 42, 0.72);
+      --panel-border: rgba(51, 65, 85, 0.65);
+      --subpanel-bg: rgba(2, 6, 23, 0.75);
+      --input-bg: rgba(2, 6, 23, 0.92);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --peer-bubble-bg: rgba(30, 41, 59, 0.95);
+      --peer-bubble-border: rgba(51, 65, 85, 0.9);
+      --peer-bubble-text: #f1f5f9;
+      --sys-bubble-bg: rgba(30, 41, 59, 0.55);
+      --sys-bubble-border: rgba(51, 65, 85, 0.6);
+      --panel-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.55);
+    }
+
+    :root[data-theme="light"] {
+      --bg-main: #eef2f6;
+      --bg-grad-1: rgba(99, 102, 241, 0.11);
+      --bg-grad-2: rgba(14, 165, 233, 0.11);
+      --header-bg: rgba(255, 255, 255, 0.85);
+      --panel-bg: rgba(255, 255, 255, 0.88);
+      --panel-border: rgba(203, 213, 225, 0.9);
+      --subpanel-bg: rgba(248, 250, 252, 0.95);
+      --input-bg: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --peer-bubble-bg: #ffffff;
+      --peer-bubble-border: #cbd5e1;
+      --peer-bubble-text: #0f172a;
+      --sys-bubble-bg: rgba(226, 232, 240, 0.75);
+      --sys-bubble-border: rgba(203, 213, 225, 0.9);
+      --panel-shadow: 0 18px 36px -15px rgba(15, 23, 42, 0.1);
+    }
+
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #070b14;
+      background-color: var(--bg-main);
       background-image:
-        radial-gradient(circle at 15% 15%, rgba(79, 70, 229, 0.14), transparent 35%),
-        radial-gradient(circle at 85% 80%, rgba(6, 182, 212, 0.12), transparent 40%);
-      color: #f1f5f9;
+        radial-gradient(circle at 15% 15%, var(--bg-grad-1), transparent 35%),
+        radial-gradient(circle at 85% 80%, var(--bg-grad-2), transparent 40%);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
+
     .font-mono { font-family: 'JetBrains Mono', monospace; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
-    #qrcode img, #qrcode canvas { margin: 0 auto; border-radius: 10px; display: block; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+
+    .theme-header {
+      background: var(--header-bg);
+      border-color: var(--panel-border);
+    }
+
     .glass-panel {
-      background: rgba(15, 23, 42, 0.72);
+      background: var(--panel-bg);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(51, 65, 85, 0.65);
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.55);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--panel-shadow);
+      transition: background 0.25s ease, border-color 0.25s ease;
     }
+
+    .theme-subpanel {
+      background: var(--subpanel-bg);
+      border-color: var(--panel-border);
+    }
+
+    .theme-input {
+      background: var(--input-bg);
+      border-color: var(--panel-border);
+      color: var(--text-primary);
+    }
+
+    .theme-text-primary { color: var(--text-primary); }
+    .theme-text-secondary { color: var(--text-secondary); }
+    .theme-text-muted { color: var(--text-muted); }
+
+    .peer-bubble {
+      background: var(--peer-bubble-bg);
+      border: 1px solid var(--peer-bubble-border);
+      color: var(--peer-bubble-text);
+    }
+
+    .sys-bubble {
+      background: var(--sys-bubble-bg);
+      border: 1px solid var(--sys-bubble-border);
+      color: var(--text-secondary);
+    }
+
+    #qrcode img, #qrcode canvas, #fullscreenQrBox img, #fullscreenQrBox canvas {
+      margin: 0 auto;
+      border-radius: 10px;
+      display: block;
+    }
+
     @keyframes msgSlideIn {
       from { opacity: 0; transform: translateY(8px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .msg-animate { animation: msgSlideIn 0.2s ease-out forwards; }
+
     .qr-glow {
-      box-shadow: 0 0 35px -5px rgba(56, 189, 248, 0.25), 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 0 35px -5px rgba(56, 189, 248, 0.28), 0 10px 25px -5px rgba(0, 0, 0, 0.35);
     }
+
+    /* ==================== 3. АНИМАЦИЯ СКАНИРОВАНИЯ И СОПРЯЖЕНИЯ ==================== */
+    @keyframes qrLaserScan {
+      0%, 100% { top: 8%; opacity: 0.25; }
+      50% { top: 88%; opacity: 0.95; }
+    }
+    .qr-scan-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 2.5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #06b6d4, #6366f1, #06b6d4, transparent);
+      box-shadow: 0 0 12px 2px rgba(6, 182, 212, 0.75);
+      animation: qrLaserScan 2.6s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    @keyframes pairSuccessFlash {
+      0% { transform: scale(0.75); opacity: 0; }
+      35% { transform: scale(1.06); opacity: 1; }
+      75% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .pair-success-overlay {
+      animation: pairSuccessFlash 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ==================== 6. ИНДИКАТОР НАБОРА ТЕКСТА ==================== */
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background-color: currentColor;
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.32s; }
   </style>
 </head>
 <body class="min-h-[100dvh] flex flex-col selection:bg-indigo-500 selection:text-white pb-[env(safe-area-inset-bottom)]">
 
   <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-xl sticky top-0 z-30">
+  <header class="border-b theme-header backdrop-blur-xl sticky top-0 z-30">
     <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25 ring-1 ring-white/15">
           <i data-lucide="qr-code" class="w-5 h-5 text-white"></i>
         </div>
         <div>
-          <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
+          <h1 class="font-bold text-base sm:text-lg tracking-tight theme-text-primary flex items-center gap-2">
             Анонимные чаты QR-Link
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.4</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-500 dark:text-cyan-300 border border-cyan-500/30">WebRTC P2P • v3.4</span>
           </h1>
-          <p class="text-xs text-slate-400 hidden sm:block">Прямой обмен текстом и файлами без регистрации и хранения на сервере</p>
+          <p class="text-xs theme-text-secondary hidden sm:block">Прямой обмен текстом и файлами без регистрации и хранения на сервере</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
-        <button id="demoModeBtn" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition flex items-center gap-1.5">
+        <!-- 1. Переключатель светлой/тёмной темы -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" title="Сменить тему оформления" class="p-2 rounded-xl text-xs font-medium bg-slate-800/15 hover:bg-slate-800/25 border border-slate-500/30 theme-text-primary transition flex items-center justify-center active:scale-95">
+          <i id="themeIcon" data-lucide="sun" class="w-4 h-4 text-amber-400"></i>
+        </button>
+
+        <button id="demoModeBtn" onclick="toggleDemoMode()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-500 border border-amber-500/30 hover:bg-amber-500/25 transition flex items-center gap-1.5">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
           <span>Демо-режим</span>
         </button>
-        <button onclick="openArchModal()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/90 text-slate-200 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5">
-          <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
+        <button onclick="openArchModal()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/15 border border-slate-500/30 theme-text-primary hover:bg-slate-800/25 transition flex items-center gap-1.5">
+          <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-500"></i>
           <span>Архитектура и код</span>
         </button>
       </div>
@@ -79,13 +213,13 @@
     <section class="lg:col-span-5 flex flex-col gap-4">
       <div class="glass-panel rounded-2xl p-4 sm:p-5">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Статус сессии</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider theme-text-secondary">Статус сессии</span>
           <div class="flex items-center gap-2">
-            <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 transition-all">
+            <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30 transition-all">
               <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
               <span id="statusText">Инициализация...</span>
             </div>
-            <button id="toggleQrBtn" onclick="toggleQrCollapse()" title="Свернуть/развернуть QR" class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition">
+            <button id="toggleQrBtn" onclick="toggleQrCollapse()" title="Свернуть/развернуть QR" class="p-1.5 rounded-lg bg-slate-500/10 hover:bg-slate-500/20 theme-text-secondary border border-slate-500/25 transition">
               <i id="toggleQrIcon" data-lucide="chevron-up" class="w-4 h-4"></i>
             </button>
           </div>
@@ -93,40 +227,70 @@
 
         <!-- Collapsible Pairing Body -->
         <div id="pairingBody" class="space-y-4 transition-all">
-          <div class="bg-slate-950/75 border border-slate-800/90 rounded-2xl p-4 sm:p-5 flex flex-col items-center text-center relative overflow-hidden">
+          <div class="theme-subpanel border rounded-2xl p-4 sm:p-5 flex flex-col items-center text-center relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent"></div>
 
-            <div id="qrcodeWrapper" class="bg-white p-3.5 rounded-2xl qr-glow mb-3.5 relative">
-              <div id="qrcode" class="w-[172px] h-[172px] sm:w-[184px] sm:h-[184px] flex items-center justify-center text-slate-800 text-xs">
+            <!-- 2, 3, 4. Кастомный QR с логотипом, лазерным сканером и кликом на весь экран -->
+            <div id="qrcodeWrapper" onclick="openFullscreenQr()" title="Нажмите, чтобы увеличить QR на весь экран" class="bg-white p-3.5 rounded-2xl qr-glow mb-3 relative cursor-pointer group overflow-hidden select-none transition-transform hover:scale-[1.02]">
+              <div id="qrcode" class="w-[176px] h-[176px] flex items-center justify-center text-slate-800 text-xs">
                 Генерация QR...
+              </div>
+
+              <!-- 2. Центральный фирменный логотип QR-Link -->
+              <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div class="w-10 h-10 rounded-xl bg-white p-1 shadow-md flex items-center justify-center">
+                  <div class="w-full h-full rounded-lg bg-gradient-to-br from-indigo-600 via-blue-500 to-cyan-400 flex items-center justify-center text-white">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Неоновый луч сканирования (активен при ожидании) -->
+              <div id="qrScanLine" class="qr-scan-line"></div>
+
+              <!-- 3. Вспышка успешного сопряжения -->
+              <div id="qrSuccessFlash" class="hidden absolute inset-0 z-20 bg-emerald-500/90 backdrop-blur-xs flex flex-col items-center justify-center text-white rounded-2xl pair-success-overlay">
+                <i data-lucide="check-circle-2" class="w-12 h-12 mb-1"></i>
+                <span class="text-xs font-bold tracking-wide">СВЯЗАНО!</span>
+              </div>
+
+              <!-- Подсказка увеличения при наведении -->
+              <div class="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900/85 text-white p-1.5 rounded-lg shadow">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
               </div>
             </div>
 
-            <p class="text-xs text-slate-400 mb-2.5">Наведите камеру второго устройства или передайте код комнаты:</p>
+            <!-- 4. Кнопка увеличения QR на весь экран -->
+            <button type="button" onclick="openFullscreenQr()" class="mb-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-500 border border-cyan-500/25 text-[11px] font-medium transition">
+              <i data-lucide="maximize-2" class="w-3 h-3"></i>
+              <span>Увеличить QR на весь экран</span>
+            </button>
+
+            <p class="text-xs theme-text-secondary mb-2.5">Наведите камеру второго устройства или передайте код комнаты:</p>
 
             <div class="flex items-center gap-2 w-full max-w-xs">
-              <div class="flex-1 bg-slate-900/90 border border-slate-700/90 rounded-xl px-3 py-2 font-mono text-lg font-bold tracking-[0.22em] text-cyan-300 text-center select-all shadow-inner" id="roomCodeDisplay">
+              <div class="flex-1 theme-input border rounded-xl px-3 py-2 font-mono text-lg font-bold tracking-[0.22em] text-cyan-500 text-center select-all shadow-inner" id="roomCodeDisplay">
                 ------
               </div>
-              <button onclick="copyRoomCode()" title="Копировать код" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95">
+              <button onclick="copyRoomCode()" title="Копировать код" class="p-2.5 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 border border-slate-500/30 theme-text-primary transition active:scale-95">
                 <i data-lucide="copy" class="w-4 h-4"></i>
               </button>
               <button onclick="copyShareLink()" title="Копировать ссылку" class="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-md shadow-indigo-600/25 active:scale-95">
                 <i data-lucide="link" class="w-4 h-4"></i>
               </button>
             </div>
-            <span id="copyToast" class="text-[11px] text-emerald-400 mt-1.5 h-4 opacity-0 transition-opacity font-medium">Скопировано!</span>
+            <span id="copyToast" class="text-[11px] text-emerald-500 mt-1.5 h-4 opacity-0 transition-opacity font-medium">Скопировано!</span>
           </div>
 
-          <div class="pt-3 border-t border-slate-800/80">
-            <label class="block text-xs font-medium text-slate-400 mb-2">Подключиться по коду комнаты:</label>
+          <div class="pt-3 border-t border-slate-500/20">
+            <label class="block text-xs font-medium theme-text-secondary mb-2">Подключиться по коду комнаты:</label>
             <div class="flex gap-2">
               <input
                 type="text"
                 id="targetRoomInput"
                 maxlength="6"
                 placeholder="6-ЗНАЧНЫЙ КОД"
-                class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-cyan-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm font-mono uppercase tracking-widest text-white placeholder:text-slate-600 placeholder:font-sans placeholder:tracking-normal"
+                class="flex-1 theme-input border focus:border-cyan-500 focus:outline-none rounded-xl px-3.5 py-2 text-sm font-mono uppercase tracking-widest placeholder:text-slate-500 placeholder:font-sans placeholder:tracking-normal"
               />
               <button onclick="connectToRoom()" id="connectBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition flex items-center gap-1.5 shadow-md shadow-indigo-600/20 active:scale-95">
                 <i data-lucide="plug" class="w-4 h-4"></i>
@@ -137,18 +301,21 @@
         </div>
 
         <!-- Compact Bar when QR is collapsed -->
-        <div id="collapsedQrHint" class="hidden py-2 px-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
-          <span class="text-slate-400">Комната: <strong id="compactRoomCode" class="font-mono text-cyan-300">------</strong></span>
-          <button onclick="toggleQrCollapse()" class="text-indigo-400 hover:text-indigo-300 font-medium">Показать QR-код</button>
+        <div id="collapsedQrHint" class="hidden py-2 px-3 rounded-xl theme-subpanel border flex items-center justify-between text-xs">
+          <span class="theme-text-secondary">Комната: <strong id="compactRoomCode" class="font-mono text-cyan-500">------</strong></span>
+          <div class="flex items-center gap-3">
+            <button onclick="openFullscreenQr()" class="text-cyan-500 hover:underline font-medium">QR на весь экран</button>
+            <button onclick="toggleQrCollapse()" class="text-indigo-500 hover:underline font-medium">Развернуть</button>
+          </div>
         </div>
 
         <!-- Terminate Session -->
-        <div class="mt-4 pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
-          <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
-            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <div class="mt-4 pt-3.5 border-t border-slate-500/20 flex items-center justify-between gap-2">
+          <div class="text-[11px] theme-text-secondary flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500 shrink-0"></i>
             <span>DTLS • Гарантия доставки ACK</span>
           </div>
-          <button onclick="resetSession()" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition flex items-center gap-1.5 active:scale-95">
+          <button onclick="resetSession()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 border border-rose-500/30 text-xs font-medium transition flex items-center gap-1.5 active:scale-95">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             <span>Сбросить сессию</span>
           </button>
@@ -156,15 +323,15 @@
       </div>
 
       <!-- Architecture Mini-Guide (Desktop) -->
-      <div class="glass-panel rounded-2xl p-4 text-xs text-slate-400 space-y-2 hidden lg:block">
-        <div class="font-semibold text-slate-200 flex items-center gap-1.5">
-          <i data-lucide="layers" class="w-4 h-4 text-cyan-400"></i>
+      <div class="glass-panel rounded-2xl p-4 text-xs theme-text-secondary space-y-2 hidden lg:block">
+        <div class="font-semibold theme-text-primary flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4 text-cyan-500"></i>
           <span>Принцип работы (RAM-Only P2P)</span>
         </div>
-        <ol class="list-decimal list-inside space-y-1 text-slate-400 leading-relaxed">
-          <li>Генерируется одноразовый токен комнаты и QR-ссылка <code class="text-cyan-300 bg-slate-900 px-1.5 py-0.5 rounded">?room=XXXXXX</code>.</li>
-          <li>Браузеры устанавливают шифрованный канал <strong class="text-slate-200">WebRTC DataChannel</strong>.</li>
-          <li>Пакеты защищены подтверждением <strong class="text-slate-200">ACK + Retry</strong> и дедупликацией в ОЗУ.</li>
+        <ol class="list-decimal list-inside space-y-1 leading-relaxed">
+          <li>Генерируется одноразовый токен комнаты и QR-ссылка <code class="text-cyan-500 bg-slate-500/15 px-1.5 py-0.5 rounded">?room=XXXXXX</code>.</li>
+          <li>Браузеры устанавливают шифрованный канал <strong class="theme-text-primary">WebRTC DataChannel</strong>.</li>
+          <li>Пакеты защищены подтверждением <strong class="theme-text-primary">ACK + Retry</strong> и дедупликацией в ОЗУ.</li>
         </ol>
       </div>
     </section>
@@ -179,27 +346,38 @@
         <p class="text-xs text-cyan-300 mt-1">Прямая передача без сохранения на промежуточных серверах</p>
       </div>
 
-      <!-- Chat Top Bar + Live Telemetry -->
-      <div class="px-4 sm:px-5 py-3 border-b border-slate-800/80 bg-slate-900/75 flex flex-wrap items-center justify-between gap-2">
+      <!-- Chat Top Bar + Live Telemetry + 7. Цветовые метки собеседников -->
+      <div class="px-4 sm:px-5 py-3 border-b border-slate-500/20 theme-subpanel flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400">
+          <div class="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-500">
             <i data-lucide="messages-square" class="w-4 h-4"></i>
           </div>
           <div>
-            <h2 class="text-sm font-semibold text-white">Защищённый канал обмена</h2>
-            <p id="peerSubtitle" class="text-[11px] text-slate-400">Ожидание второго устройства...</p>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold theme-text-primary">Защищённый канал обмена</h2>
+              <!-- 7. Цветовые метки участников сессии -->
+              <div id="peerColorTags" class="hidden sm:flex items-center gap-1">
+                <span id="selfRoleBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                  <span id="selfRoleDot" class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>Вы
+                </span>
+                <span id="peerRoleBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  <span id="peerRoleDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Устр. Б
+                </span>
+              </div>
+            </div>
+            <p id="peerSubtitle" class="text-[11px] theme-text-secondary">Ожидание второго устройства...</p>
           </div>
         </div>
 
         <!-- Telemetry Badges -->
         <div class="flex items-center gap-1.5 text-[11px] font-mono">
-          <span id="telemetryTransport" class="px-2 py-1 rounded-lg bg-slate-800/90 text-slate-300 border border-slate-700/80">
+          <span id="telemetryTransport" class="px-2 py-1 rounded-lg bg-slate-500/15 theme-text-secondary border border-slate-500/25">
             Ожидание
           </span>
-          <span id="telemetryPing" class="hidden px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+          <span id="telemetryPing" class="hidden px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
             -- мс
           </span>
-          <span id="telemetryBytes" class="px-2 py-1 rounded-lg bg-slate-800/90 text-cyan-300 border border-slate-700/80">
+          <span id="telemetryBytes" class="px-2 py-1 rounded-lg bg-slate-500/15 text-cyan-500 border border-slate-500/25">
             0 Б
           </span>
         </div>
@@ -208,25 +386,36 @@
       <!-- Messages Feed -->
       <div id="chatMessages" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
         <div class="flex justify-center">
-          <div class="bg-slate-800/55 border border-slate-700/60 rounded-xl px-4 py-2.5 text-xs text-slate-300 max-w-md text-center leading-relaxed">
+          <div class="sys-bubble rounded-xl px-4 py-2.5 text-xs max-w-md text-center leading-relaxed">
             Комната готова. Отсканируйте QR-код на втором устройстве. Все сообщения и файлы хранятся только в оперативной памяти вкладки.
           </div>
         </div>
       </div>
 
+      <!-- 6. Индикатор набора текста («печатает...») -->
+      <div id="typingIndicatorBar" class="hidden px-4 sm:px-5 py-1.5 text-xs theme-text-secondary flex items-center gap-2">
+        <span id="typingAvatarDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>Устройство Б печатает</span>
+        <span class="inline-flex items-center gap-1 text-cyan-500">
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+        </span>
+      </div>
+
       <!-- Transfer Progress -->
-      <div id="transferProgressBox" class="hidden px-5 py-2.5 bg-slate-900/95 border-t border-slate-800">
+      <div id="transferProgressBox" class="hidden px-5 py-2.5 theme-subpanel border-t border-slate-500/20">
         <div class="flex items-center justify-between text-xs mb-1.5">
-          <span id="transferLabel" class="text-cyan-300 font-medium truncate max-w-[72%]">Передача данных...</span>
-          <span id="transferPercent" class="font-mono text-slate-200 font-semibold">0%</span>
+          <span id="transferLabel" class="text-cyan-500 font-medium truncate max-w-[72%]">Передача данных...</span>
+          <span id="transferPercent" class="font-mono theme-text-primary font-semibold">0%</span>
         </div>
-        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div class="w-full h-1.5 bg-slate-500/20 rounded-full overflow-hidden">
           <div id="transferBar" class="h-full bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-400 transition-all duration-150" style="width: 0%"></div>
         </div>
       </div>
 
       <!-- Input Area -->
-      <div class="p-3 sm:p-4 bg-slate-900/85 border-t border-slate-800/80">
+      <div class="p-3 sm:p-4 theme-subpanel border-t border-slate-500/20">
         <form id="messageForm" onsubmit="handleSendMessage(event)" class="flex items-center gap-2">
           <input type="file" id="fileInput" class="hidden" onchange="handleFileSelect(event)" />
           <button
@@ -235,7 +424,7 @@
             onclick="document.getElementById('fileInput').click()"
             disabled
             title="Прикрепить файл или фото"
-            class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition shrink-0 active:scale-95">
+            class="p-2.5 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 disabled:opacity-40 disabled:cursor-not-allowed theme-text-primary border border-slate-500/30 transition shrink-0 active:scale-95">
             <i data-lucide="paperclip" class="w-5 h-5"></i>
           </button>
 
@@ -243,9 +432,10 @@
             type="text"
             id="messageInput"
             disabled
+            oninput="handleLocalTyping()"
             placeholder="Сначала свяжите устройства по QR..."
             autocomplete="off"
-            class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-cyan-500 focus:outline-none disabled:opacity-50 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-500"
+            class="flex-1 theme-input border focus:border-cyan-500 focus:outline-none disabled:opacity-50 rounded-xl px-4 py-2.5 text-sm placeholder:text-slate-500"
           />
 
           <button
@@ -260,6 +450,33 @@
       </div>
     </section>
   </main>
+
+  <!-- ==================== 4. МОДАЛЬНОЕ ОКНО: УВЕЛИЧЕНИЕ QR НА ВЕСЬ ЭКРАН ==================== -->
+  <div id="fullscreenQrModal" onclick="closeFullscreenQr()" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 flex flex-col items-center text-center shadow-2xl">
+      <div class="w-full flex items-center justify-between mb-4">
+        <span class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Сканирование QR-Link</span>
+        <button onclick="closeFullscreenQr()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="bg-white p-5 rounded-3xl shadow-2xl mb-4 relative">
+        <div id="fullscreenQrBox" class="w-[260px] h-[260px] sm:w-[290px] sm:h-[290px] flex items-center justify-center"></div>
+        <!-- Центральный логотип на крупном QR -->
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div class="w-14 h-14 rounded-2xl bg-white p-1.5 shadow-lg flex items-center justify-center">
+            <div class="w-full h-full rounded-xl bg-gradient-to-br from-indigo-600 via-blue-500 to-cyan-400 flex items-center justify-center text-white">
+              <i data-lucide="shield-check" class="w-6 h-6"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="font-mono text-2xl font-bold tracking-[0.25em] text-cyan-300 mb-1" id="fullscreenRoomCode">------</div>
+      <p class="text-xs text-slate-400">Наведите камеру смартфона на экран для мгновенного подключения</p>
+    </div>
+  </div>
 
   <!-- Architecture & Code Modal -->
   <div id="archModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -325,6 +542,70 @@ wss.on('connection', (ws) =&gt; {
   <script>
     lucide.createIcons();
 
+    /* ==================== 1. УПРАВЛЕНИЕ ТЕМОЙ ==================== */
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('qrlink_theme', theme);
+      const icon = document.getElementById('themeIcon');
+      if (icon) {
+        icon.setAttribute('data-lucide', theme === 'dark' ? 'sun' : 'moon');
+        icon.className = theme === 'dark' ? 'w-4 h-4 text-amber-400' : 'w-4 h-4 text-indigo-600';
+        lucide.createIcons();
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    }
+
+    applyTheme(localStorage.getItem('qrlink_theme') || 'dark');
+
+    /* ==================== 7. ЦВЕТОВЫЕ МЕТКИ СОБЕСЕДНИКОВ ==================== */
+    const ROLE_PALETTES = [
+      {
+        selfGrad: 'from-indigo-600 to-blue-600',
+        selfBadge: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+        selfDot: 'bg-indigo-400',
+        peerBadge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        peerDot: 'bg-emerald-400',
+        peerAvatar: 'from-emerald-500 to-teal-500'
+      },
+      {
+        selfGrad: 'from-violet-600 to-indigo-600',
+        selfBadge: 'bg-violet-500/15 text-violet-400 border-violet-500/30',
+        selfDot: 'bg-violet-400',
+        peerBadge: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
+        peerDot: 'bg-cyan-400',
+        peerAvatar: 'from-cyan-500 to-blue-500'
+      },
+      {
+        selfGrad: 'from-blue-600 to-cyan-600',
+        selfBadge: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+        selfDot: 'bg-blue-400',
+        peerBadge: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        peerDot: 'bg-amber-400',
+        peerAvatar: 'from-amber-500 to-orange-500'
+      }
+    ];
+    let activePalette = ROLE_PALETTES[0];
+
+    function updateRoomColorPalette(code) {
+      let hash = 0;
+      for (let i = 0; i < code.length; i++) hash += code.charCodeAt(i);
+      activePalette = ROLE_PALETTES[hash % ROLE_PALETTES.length];
+
+      document.getElementById('selfRoleBadge').className =
+        `inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${activePalette.selfBadge}`;
+      document.getElementById('selfRoleDot').className = `w-1.5 h-1.5 rounded-full ${activePalette.selfDot}`;
+
+      document.getElementById('peerRoleBadge').className =
+        `inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${activePalette.peerBadge}`;
+      document.getElementById('peerRoleDot').className = `w-1.5 h-1.5 rounded-full ${activePalette.peerDot}`;
+      document.getElementById('typingAvatarDot').className = `w-2 h-2 rounded-full ${activePalette.peerDot}`;
+    }
+
+    /* ==================== ТРАНСПОРТ v3.4 (БЕЗ ИЗМЕНЕНИЙ) ==================== */
     const BROKER_PRIMARY = 'wss://broker.emqx.io:8084/mqtt';
     const BROKER_BACKUP = 'wss://broker.hivemq.com:8884/mqtt';
     let currentBrokerUrl = BROKER_PRIMARY;
@@ -334,7 +615,6 @@ wss.on('connection', (ws) =&gt; {
     const RELAY_CHUNK_SIZE = 8192;
     const TEXT_CHUNK_CHARS = 1200;
 
-    // Быстрые STUN без медленного TURN-пула, чтобы локальный P2P поднимался за < 500 мс
     const RTC_CONFIG = {
       iceServers: [
         { urls: 'stun:stun.yandex.ru:3478' },
@@ -360,6 +640,8 @@ wss.on('connection', (ws) =&gt; {
     let heartbeatTimer = null;
     let totalTransferredBytes = 0;
     let isQrCollapsed = false;
+    let lastTypingSentAt = 0;
+    let peerTypingHideTimer = null;
 
     let handshakeInterval = null;
     let currentGuestId = null;
@@ -392,35 +674,54 @@ wss.on('connection', (ws) =&gt; {
       document.getElementById('telemetryBytes').textContent = formatBytes(totalTransferredBytes);
     }
 
+    function playPairSuccessAnimation() {
+      const flash = document.getElementById('qrSuccessFlash');
+      const scanLine = document.getElementById('qrScanLine');
+      if (scanLine) scanLine.classList.add('hidden');
+      if (flash) {
+        flash.classList.remove('hidden');
+        setTimeout(() => flash.classList.add('hidden'), 1550);
+      }
+    }
+
     function setStatus(state, text) {
       const badge = document.getElementById('statusBadge');
       const dot = document.getElementById('statusDot');
       const label = document.getElementById('statusText');
+      const scanLine = document.getElementById('qrScanLine');
       label.textContent = text;
 
       badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border transition-all ';
       dot.className = 'w-2 h-2 rounded-full ';
 
       if (state === 'connected') {
+        const wasConnected = connState === 'CONNECTED';
         connState = 'CONNECTED';
-        badge.className += 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 shadow-sm shadow-emerald-500/10';
+        badge.className += 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35 shadow-sm shadow-emerald-500/10';
         dot.className += 'bg-emerald-400';
         enableChatControls(true);
 
+        if (!wasConnected) {
+          playPairSuccessAnimation();
+          closeFullscreenQr();
+        }
+
         if (window.innerWidth < 1024 && !isQrCollapsed) {
-          toggleQrCollapse(true);
+          setTimeout(() => toggleQrCollapse(true), 900);
         }
       } else if (state === 'waiting') {
         connState = 'WAITING';
-        badge.className += 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+        badge.className += 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30';
         dot.className += 'bg-cyan-400 animate-pulse';
+        if (scanLine) scanLine.classList.remove('hidden');
         enableChatControls(false);
       } else if (state === 'error') {
-        badge.className += 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        badge.className += 'bg-rose-500/15 text-rose-400 border-rose-500/30';
         dot.className += 'bg-rose-400';
+        if (scanLine) scanLine.classList.add('hidden');
         enableChatControls(false);
       } else {
-        badge.className += 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        badge.className += 'bg-amber-500/15 text-amber-400 border-amber-500/30';
         dot.className += 'bg-amber-400 animate-pulse';
         enableChatControls(false);
       }
@@ -453,13 +754,14 @@ wss.on('connection', (ws) =&gt; {
           subtitle.textContent = 'Защищённый гибридный канал (ACK + обход NAT)';
           transportBadge.textContent = 'Reliable Relay';
         }
-        subtitle.className = 'text-[11px] text-emerald-400';
+        subtitle.className = 'text-[11px] text-emerald-500';
       } else {
         input.placeholder = 'Сначала свяжите устройства по QR...';
         subtitle.textContent = 'Ожидание второго устройства...';
-        subtitle.className = 'text-[11px] text-slate-400';
+        subtitle.className = 'text-[11px] theme-text-secondary';
         transportBadge.textContent = 'Ожидание';
         pingBadge.classList.add('hidden');
+        hidePeerTyping();
       }
     }
 
@@ -484,27 +786,76 @@ wss.on('connection', (ws) =&gt; {
 
     function renderQRCode(roomCode) {
       const qrContainer = document.getElementById('qrcode');
+      const fullQrContainer = document.getElementById('fullscreenQrBox');
       qrContainer.innerHTML = '';
+      fullQrContainer.innerHTML = '';
+
       document.getElementById('roomCodeDisplay').textContent = roomCode;
       document.getElementById('compactRoomCode').textContent = roomCode;
+      document.getElementById('fullscreenRoomCode').textContent = roomCode;
+      updateRoomColorPalette(roomCode);
 
       const baseUrl = window.location.href.split('?')[0];
       const shareUrl = `${baseUrl}?room=${roomCode}`;
 
+      // 2. Уровень коррекции H позволяет безопасно перекрывать центр логотипом
       new QRCode(qrContainer, {
         text: shareUrl,
         width: 176,
         height: 176,
         colorDark: '#0f172a',
         colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.M
+        correctLevel: QRCode.CorrectLevel.H
       });
+
+      new QRCode(fullQrContainer, {
+        text: shareUrl,
+        width: 260,
+        height: 260,
+        colorDark: '#0f172a',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    }
+
+    /* ==================== 4. ПОЛНОЭКРАННЫЙ QR ==================== */
+    function openFullscreenQr() {
+      document.getElementById('fullscreenQrModal').classList.remove('hidden');
+    }
+
+    function closeFullscreenQr() {
+      document.getElementById('fullscreenQrModal').classList.add('hidden');
+    }
+
+    /* ==================== 6. ИНДИКАТОР НАБОРА ТЕКСТА ==================== */
+    function handleLocalTyping() {
+      if (connState !== 'CONNECTED' || isDemoMode) return;
+      const now = Date.now();
+      if (now - lastTypingSentAt < 1400) return;
+      lastTypingSentAt = now;
+      dispatchRawPacket({ type: 'typing' });
+    }
+
+    function showPeerTyping() {
+      const bar = document.getElementById('typingIndicatorBar');
+      bar.classList.remove('hidden');
+      if (peerTypingHideTimer) clearTimeout(peerTypingHideTimer);
+      peerTypingHideTimer = setTimeout(hidePeerTyping, 2400);
+    }
+
+    function hidePeerTyping() {
+      document.getElementById('typingIndicatorBar').classList.add('hidden');
+      if (peerTypingHideTimer) {
+        clearTimeout(peerTypingHideTimer);
+        peerTypingHideTimer = null;
+      }
     }
 
     function cleanupWebRTC() {
       if (handshakeInterval) { clearInterval(handshakeInterval); handshakeInterval = null; }
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
       if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+      hidePeerTyping();
 
       transportMode = 'none';
       webrtcConfirmedByPeer = false;
@@ -707,13 +1058,12 @@ wss.on('connection', (ws) =&gt; {
         mqttClient.unsubscribe(`${TOPIC_ROOT}${activeRoom}/#`);
       }
       activeRoom = roomCode;
-      // QoS 0: мгновенная подписка и доставка без зависаний PUBACK на смартфонах
+      updateRoomColorPalette(roomCode);
       mqttClient.subscribe(`${TOPIC_ROOT}${roomCode}/#`, { qos: 0 }, (err) => {
         if (!err && onSubscribed) onSubscribed();
       });
     }
 
-    // Раздельные исходящие топики (/signal/${clientId}) + QoS 0 для мгновенной отправки без очередей
     function sendSignal(data) {
       if (mqttClient && mqttClient.connected && activeRoom) {
         mqttClient.publish(
@@ -724,7 +1074,6 @@ wss.on('connection', (ws) =&gt; {
       }
     }
 
-    // Раздельные исходящие топики (/data/${clientId}) + QoS 0 (наш собственный ACK гарантирует доставку!)
     function sendRelayData(payload) {
       if (mqttClient && mqttClient.connected && activeRoom) {
         mqttClient.publish(
@@ -920,6 +1269,11 @@ wss.on('connection', (ws) =&gt; {
     }
 
     function processControlPayload(payload, sourceTransport) {
+      if (payload.type === 'typing') {
+        showPeerTyping();
+        return;
+      }
+
       if (payload.type === 'webrtc-hello') {
         webrtcConfirmedByPeer = true;
         if (dataChannel && dataChannel.readyState === 'open') {
@@ -973,9 +1327,11 @@ wss.on('connection', (ws) =&gt; {
       }
 
       if (payload.type === 'text') {
+        hidePeerTyping();
         addTransferredBytes(new Blob([payload.text]).size);
         appendTextMessage(payload.text, 'peer');
       } else if (payload.type === 'text-chunk') {
+        hidePeerTyping();
         const { msgId, index, total, part } = payload;
         if (!incomingTexts[msgId]) {
           incomingTexts[msgId] = { parts: new Array(total), received: 0, total };
@@ -995,6 +1351,7 @@ wss.on('connection', (ws) =&gt; {
           appendTextMessage(fullText, 'peer');
         }
       } else if (payload.type === 'file-meta') {
+        hidePeerTyping();
         incomingFile = {
           meta: payload,
           chunks: [],
@@ -1123,11 +1480,13 @@ wss.on('connection', (ws) =&gt; {
       input.value = '';
 
       if (isDemoMode) {
+        showPeerTyping();
         setTimeout(() => {
+          hidePeerTyping();
           markMessageDelivered(msgId, true);
           appendTextMessage(`Принято на Устройстве Б (${text.length} симв.)`, 'peer');
           addTransferredBytes(new Blob([text]).size);
-        }, 350);
+        }, 750);
         return;
       }
 
@@ -1222,7 +1581,7 @@ wss.on('connection', (ws) =&gt; {
       const feed = document.getElementById('chatMessages');
       const div = document.createElement('div');
       div.className = 'flex justify-center msg-animate';
-      div.innerHTML = `<div class="bg-slate-800/55 border border-slate-700/60 rounded-xl px-3.5 py-1.5 text-[11px] text-slate-300 text-center">${escapeHtml(text)}</div>`;
+      div.innerHTML = `<div class="sys-bubble rounded-xl px-3.5 py-1.5 text-[11px] text-center">${escapeHtml(text)}</div>`;
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     }
@@ -1238,20 +1597,25 @@ wss.on('connection', (ws) =&gt; {
       const bubble = document.createElement('div');
       bubble.className = `max-w-[82%] rounded-2xl px-4 py-2.5 text-sm shadow-lg relative ${
         isSelf
-          ? 'bg-gradient-to-br from-indigo-600 to-blue-600 text-white rounded-br-sm'
-          : 'bg-slate-800/95 text-slate-100 border border-slate-700/90 rounded-bl-sm'
+          ? `bg-gradient-to-br ${activePalette.selfGrad} text-white rounded-br-sm`
+          : 'peer-bubble rounded-bl-sm'
       }`;
 
       const deliveryHtml = isSelf && msgId
         ? `<span id="status_${msgId}" class="text-indigo-200/80">✓ Отправка...</span>`
         : '';
 
+      const senderBadge = isSelf
+        ? `<span class="inline-flex items-center gap-1 font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>Вы</span>`
+        : `<span class="inline-flex items-center gap-1 font-semibold"><span class="w-1.5 h-1.5 rounded-full ${activePalette.peerDot}"></span>Устройство Б</span>`;
+
       bubble.innerHTML = `
         <div class="whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(text)}</div>
-        <div class="flex items-center justify-end gap-2 mt-1.5 text-[10px] ${isSelf ? 'text-indigo-200' : 'text-slate-400'}">
-          <span>${isSelf ? 'Вы' : 'Устройство Б'} • ${time}</span>
+        <div class="flex items-center justify-end gap-2 mt-1.5 text-[10px] ${isSelf ? 'text-indigo-100' : 'theme-text-secondary'}">
+          ${senderBadge}
+          <span>• ${time}</span>
           ${deliveryHtml}
-          <button onclick="copyBubbleText(this)" data-text="${escapeAttr(text)}" class="hover:text-white underline">Копировать</button>
+          <button onclick="copyBubbleText(this)" data-text="${escapeAttr(text)}" class="hover:underline opacity-90">Копировать</button>
         </div>
       `;
 
@@ -1272,8 +1636,8 @@ wss.on('connection', (ws) =&gt; {
       const card = document.createElement('div');
       card.className = `max-w-[85%] rounded-2xl p-3 border shadow-lg flex flex-col gap-2.5 ${
         isSelf
-          ? 'bg-indigo-950/85 border-indigo-500/40 text-white rounded-br-sm'
-          : 'bg-slate-800/95 border-slate-700 text-slate-100 rounded-bl-sm'
+          ? 'bg-indigo-950/90 border-indigo-500/45 text-white rounded-br-sm'
+          : 'peer-bubble rounded-bl-sm'
       }`;
 
       const previewHtml = isImage
@@ -1285,12 +1649,12 @@ wss.on('connection', (ws) =&gt; {
       card.innerHTML = `
         ${previewHtml}
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
             <i data-lucide="${isImage ? 'image' : 'file-text'}" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0 flex-1">
             <div class="text-xs sm:text-sm font-medium truncate" title="${escapeAttr(name)}">${escapeHtml(name)}</div>
-            <div class="text-[11px] text-slate-400">${formatBytes(size)} • ${time}</div>
+            <div class="text-[11px] ${isSelf ? 'text-indigo-200' : 'theme-text-secondary'}">${isSelf ? 'Вы' : 'Устройство Б'} • ${formatBytes(size)} • ${time}</div>
           </div>
           <a href="${downloadUrl}" download="${escapeAttr(name)}" class="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition shrink-0">
             Скачать
@@ -1320,11 +1684,11 @@ wss.on('connection', (ws) =&gt; {
       isDemoMode = !isDemoMode;
       const btn = document.getElementById('demoModeBtn');
       if (isDemoMode) {
-        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition flex items-center gap-1.5';
         setStatus('connected', 'Демо-режим');
         appendSystemMessage('Включён демо-режим для проверки интерфейса и создания скриншотов.');
       } else {
-        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition flex items-center gap-1.5';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-500 border border-amber-500/30 hover:bg-amber-500/25 transition flex items-center gap-1.5';
         resetSession();
       }
     }
@@ -1423,6 +1787,13 @@ wss.on('connection', (ws) =&gt; {
           mqttClient.reconnect();
         }
         sendPingNow();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeFullscreenQr();
+        closeArchModal();
       }
     });
 
